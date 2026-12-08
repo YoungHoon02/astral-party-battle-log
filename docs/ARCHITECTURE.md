@@ -258,7 +258,7 @@ STRCard { 1: repeated STRCardLocalConfigure
 | chat | — | (`STRChat` 그대로) | 빠른 대화·공유 문구. id가 곧 문구 id다 |
 | chatmark | Chat | 2 (**목록은 필드 3** `Marks`) | 마커 id → 문구. 40017→21012, 40018→40000처럼 id가 다른 것이 있어 조인이 필요하다 |
 | eventcard | MapEvent | 2 (**목록은 필드 3** `MapEventCards`, `STRMapEvent`) | 라운드 이벤트 카드(몬스터 등장 등). 필드 1 `Infos`는 다른 표라 읽지 않는다 |
-| mission | PVEMission | 4 `MissionDescID` (`STRPVEMission`) | 임무 제목. 문구의 `{0}`을 채워 넣은 완성문이다 (아래) |
+| mission | PVEMission | 6 `MissionDescID` (`STRPVEMission`) | 임무 제목. 문구의 `{0}`을 채워 넣은 완성문이다 (아래) |
 
 **`Chat` 표만 목록이 필드 1이 아니다** — `{1:Infos, 2:InfoDict, 3:Marks, 4:MarkDict}`이고
 마커는 3에 있다.
@@ -268,15 +268,25 @@ STRCard { 1: repeated STRCardLocalConfigure
 **임무 제목은 게임이 문구에 값을 채워 만든다** (`MapMissionTargetData.GetTitle`). 이름표에는
 채운 결과를 넣는다:
 
-- `MissionTargetConfigs`(필드 5, `map<int, {1: packed Values}>`)가 있으면
+- `MissionTargetConfigs`(필드 7, `map<int, {1: packed Values}>`)가 있으면
   `IPVEMissionTargetConfigs.GetTitleByMissionTargetConfigs`와 같다 — 처치(1)는 `Values[1..]`의
-  몬스터 이름, 누적 횟수류(5~10)는 `Values[0]`을 순서대로 채운다. 현재 맵의 임무는 대부분 이쪽이라
-  게임 화면과 같은 제목이 나온다.
+  몬스터 이름, 체력 조건(2)은 `Values[0]`의 대상 이름, 누적 횟수류(5~10, 시련 12~14)는 `Values[0]`을
+  순서대로 채운다. 그 밖의 종류(3·4·11, 라운드 범위 15)는 게임도 칸을 채우지 않는다. 현재 맵의 임무는
+  대부분 이쪽이라 게임 화면과 같은 제목이 나온다.
 - 없는 옛 임무는 **서버가 보내는 목표 종류**(`MapMissionTarget.TargetType`)에 따라 수집·변신은
-  `MissionParam[0]`, 그 외는 대상 이름을 쓰는데, 그 값은 설정에 없다. 그래서 대상(`MissionTarget`)이
-  모두 이름이 있으면 이름을, 아니면 `MissionParam[0]`을 채운다. **320570(소우리 금린 중첩)은 대상이
-  몬스터라 숫자 자리에 이름이 들어간다** — 알려진 예외다. 칸이 없는 처치 문구는 게임처럼 대상
-  이름을 뒤에 붙이고, 대상이 여럿이면(320880) 문구만 쓴다.
+  `MissionParam[0]`, 그 외는 대상 이름을 쓰는데, 그 값은 설정에 없다. 그래서 대상(`MissionTarget`,
+  필드 9)이 모두 이름이 있으면 이름을, 아니면 `MissionParam[0]`(필드 10)을 채운다. **320570(소우리 금린
+  중첩)은 대상이 몬스터라 숫자 자리에 이름이 들어간다** — 알려진 예외다. 칸이 없는 처치 문구는
+  게임처럼 대상 이름을 뒤에 붙이고, 대상이 여럿이면(320880) 문구만 쓴다. 설정에 목표·대상·인자가
+  모두 없는 임무(350210, 350510)는 채울 값이 없어 `?`가 남는다.
+
+**임무 표는 필드 번호가 밀린 적이 있다.** 2026-12-08 업데이트에서 `PveMissionType`(2)·`IsActive`(3)가
+끼어들어 제목 id가 4→6, 목표 설정이 5→7, 대상이 7→9, 인자가 8→10이 됐다. 번호가 어긋나면 제목 id를
+못 찾아 **임무 행이 예외 없이 0개가 되고**, 임무 핑은 `#id`로 돌아간다. 게임 업데이트 뒤에는
+`LogOutput.log`의 `Updated name table` 줄이나 `names.tsv`의 `mission` 행 수로 확인한다
+(2026-12-08 기준 130행). 실게임 확인: 사용자 방에서 봇을 채운 협동 맵(가을 환상 숲)에서 임무 두 개와
+이벤트 카드 하나에 핑을 찍어 게임 말풍선과 같은 이름이 기록됐다. 연습 모드는 게임이 핑 모드를 막아
+(`PCMarkInput.ToggleMode`의 `IsSingleGameModel`) 확인에 쓸 수 없다.
 
 **표 구성을 바꾸면 `NameConfig.Schema`를 올린다** (`extract_names.py`의 `SCHEMA`도). 파일
 첫 줄 `# schema N`이 이보다 낮으면 내용이 같아도 다시 쓴다.

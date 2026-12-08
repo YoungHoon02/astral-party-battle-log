@@ -68,14 +68,22 @@ internal static class NameConfig
     private const int MapEventCardList = 3;
     private const int MapEventCardNameField = 2;
 
-    // 임무: PVEMission.Infos {1:Id, 4:MissionDescID, 5:map<int, {1:packed Values}> MissionTargetConfigs,
-    // 7:MissionTarget, 8:MissionParam} → STRPVEMission
+    // 임무: PVEMission.Infos {1:Id, 6:MissionDescID, 7:map<int, {1:packed Values}> MissionTargetConfigs,
+    // 9:MissionTarget, 10:MissionParam} → STRPVEMission
+    // 2026-12-08 업데이트에서 2(PveMissionType)·3(IsActive)이 끼어들어 뒤 번호가 둘씩 밀렸다.
+    // 번호가 어긋나면 제목 id를 못 찾아 임무 행이 조용히 0개가 된다.
     private const string MissionInfo = "PVEMission";
     private const string MissionStrings = "STRPVEMission";
+    private const int MissionDescField = 6;
+    private const int MissionTargetConfigsField = 7;
+    private const int MissionTargetField = 9;
+    private const int MissionParamField = 10;
 
-    // PVEMissionTargetType: 처치(1)는 몬스터 이름을, 누적 횟수류는 첫 값을 제목 칸에 채운다.
+    // PVEMissionTargetType: 처치(1)는 둘째 값부터의 몬스터 이름을, 체력 조건(2)은 첫 값의 대상 이름을,
+    // 누적 횟수류는 첫 값을 제목 칸에 채운다. 게임은 그 밖의 종류(3·4·11·15)로는 칸을 채우지 않는다.
     private const int KillMonsterTarget = 1;
-    private static readonly int[] CountTargets = { 5, 6, 7, 8, 9, 10 };
+    private const int HpRangeTarget = 2;
+    private static readonly int[] CountTargets = { 5, 6, 7, 8, 9, 10, 12, 13, 14 };
 
     public static HashSet<string> Required()
     {
@@ -209,6 +217,8 @@ internal static class NameConfig
                 if (values.Count == 0) continue;
                 if (key == KillMonsterTarget)
                     args.AddRange(values.Skip(1).Select(id => characterName(id) ?? "?"));
+                else if (key == HpRangeTarget)
+                    args.Add(characterName(values[0]) ?? "?");
                 else if (Array.IndexOf(CountTargets, (int)key) >= 0)
                     args.Add(values[0].ToString());
             }
@@ -231,9 +241,9 @@ internal static class NameConfig
         {
             bool ok = f switch
             {
-                5 when w == ProtoReader.WireLength => ReadTargetConfig(ref item, m.Configs),
-                7 => ReadInts(ref item, w, m.Targets),
-                8 => ReadInts(ref item, w, m.Params),
+                MissionTargetConfigsField when w == ProtoReader.WireLength => ReadTargetConfig(ref item, m.Configs),
+                MissionTargetField => ReadInts(ref item, w, m.Targets),
+                MissionParamField => ReadInts(ref item, w, m.Params),
                 _ when w == ProtoReader.WireLength => item.Skip(w),
                 _ => ReadId(ref item, w, f, m),
             };
@@ -246,7 +256,7 @@ internal static class NameConfig
     {
         if (!item.TryReadNumber(wire, out long v)) return false;
         if (field == 1) m.Id = v;
-        else if (field == 4) m.DescId = v;
+        else if (field == MissionDescField) m.DescId = v;
         return true;
     }
 

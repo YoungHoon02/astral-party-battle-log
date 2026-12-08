@@ -15,6 +15,7 @@
   <ItemGroup>
     <Compile Remove="tools\**\*.cs" />
     <Compile Remove="Updater\**\*.cs" />
+    <Compile Remove="ref\**\*.cs" />
   </ItemGroup>
 
   <ItemGroup>
