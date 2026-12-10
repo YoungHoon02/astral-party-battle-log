@@ -501,9 +501,15 @@ python tools/extract_names.py gamedata names.tsv
 1. **IMGUI가 아니라 uGUI.** `new GameObject` → `Canvas`(ScreenSpaceOverlay) +
    `CanvasScaler`(1920×1080 기준) + `Image` + `Text`. 전부 기존 컴포넌트라
    `ClassInjector` 없이 된다.
-2. **폰트는 게임 것을 그대로 쓴다.** `Resources.FindObjectsOfTypeAll<Font>()`로
-   `Afacad-Regular`를 찾고, 못 찾으면 내장 `Arial.ttf`로 떨어진다. 한글패치가 이
-   폰트를 한글 지원 폰트로 교체하므로 같은 것을 쓰면 오버레이도 한글이 나온다.
+2. **폰트는 이미 메모리에 올라온 것을 빌려 쓴다.** `Resources.FindObjectsOfTypeAll<Font>()`로
+   한글패치 폰트 `AstralKorean ONE Mobile POP` → 게임 폰트 `Afacad-Regular` → 내장
+   `Arial.ttf` 순으로 고른다. 예전 한글패치는 `Afacad-Regular` 자체를 한글 폰트로 바꿔
+   줬지만, 3.0.3(2026-12-09 자동 업데이트)부터는 자기 번들(`astralkorean_fonts.bundle`)의
+   폰트를 따로 불러 FairyGUI·TMP에만 연결한다. 그 뒤로 `Afacad-Regular`를 쓰면 한글이 OS
+   폴백(맑은 고딕)으로 그려졌다. 폰트를 모드에 직접 넣지 않는 이유: Afacad에는 한글이 없고,
+   한글 폰트는 같은 Unity 버전의 번들로 만들어야 하며 용량(약 3MB)과 재배포 라이선스
+   문제가 있고, 한글패치가 폰트를 바꾸면 게임 화면과 다시 어긋난다. 한글패치 폰트가 늦게
+   올라와도 `RefreshFont`가 600프레임마다 다시 찾아 바꾸고, 바뀐 폰트는 로그 `Overlay font:`로 남는다.
    제네릭 0-인자 오버로드는 interop에서 해석이 모호해 **리플렉션으로** 부른다.
 3. `sortingOrder`는 32750 — 한글패치 오버레이(32760)보다 한 칸 아래에 둔다.
 
@@ -537,8 +543,8 @@ python tools/extract_names.py gamedata names.tsv
   만들 때와 폰트가 바뀔 때 `Text.preferredHeight`로 한 줄·두 줄 높이를 재서
   `첫 줄 + 줄 간격 × (줄 수 - 1)`로 잡는다. 잰 값은 BepInEx 로그에
   `Overlay line height measured`로 남고, 재기 전에는 옛 배수를 쓴다.
-  폴백 폰트(`Afacad-Regular`를 못 찾아 `Arial.ttf`로 갈 때, `ResolveFont`/
-  `RefreshFont` 참고)로 넘어가면 글자 폭 자체가 달라져 이 계수가 안 맞을 수 있는데,
+  `TextWidthPerFontSize`(32)는 옛 한글패치 폰트로 잰 값이다. 다른 폰트(지금의 한글패치 폰트,
+  또는 둘 다 못 찾아 `Arial.ttf`로 갈 때, `ResolveFont`/`RefreshFont` 참고)로 넘어가면 글자 폭 자체가 달라져 이 계수가 안 맞을 수 있는데,
   아직 그 화면에서 실측하지 않았다. 크기 조절 손잡이와 "넓어지기만 하는 폭"도
   검토했지만 넣지 않았다.
   - 긴 줄은 패널의 **`RectMask2D`로 자른다.** 게임에 이미 있는 uGUI 컴포넌트라

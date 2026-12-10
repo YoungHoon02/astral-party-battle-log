@@ -18,7 +18,9 @@ namespace AstralPartyBattleLog.UI;
 /// </summary>
 internal static class LogOverlay
 {
-    private const string PreferredFontName = "Afacad-Regular";
+    // 한글패치 3.x는 게임 폰트를 바꾸지 않고 자기 폰트를 따로 불러 FairyGUI·TMP에만 연결한다.
+    // Afacad에는 한글이 없어 그대로 쓰면 한글이 OS 폴백(맑은 고딕)으로 그려진다.
+    private static readonly string[] PreferredFontNames = { "AstralKorean ONE Mobile POP", "Afacad-Regular" };
     private const int MaxPages = 60;
 
     private const float PadX = 12f;
@@ -655,6 +657,7 @@ internal static class LogOverlay
         if (found is null || ReferenceEquals(found, _font)) return;
 
         _font = found;
+        _log?.LogInfo($"Overlay font: {found.name}");
         foreach (Text? label in new[] { _text, _header, _footer })
         {
             if (label is null) continue;
@@ -681,10 +684,18 @@ internal static class LogOverlay
 
             if (generic.MakeGenericMethod(typeof(Font)).Invoke(null, null) is not IEnumerable all) return null;
 
+            Font? best = null;
+            int bestRank = PreferredFontNames.Length;
             foreach (object? item in all)
             {
-                if (item is Font font && font.name == PreferredFontName) return font;
+                if (item is not Font font) continue;
+                int rank = Array.IndexOf(PreferredFontNames, font.name);
+                if (rank < 0 || rank >= bestRank) continue;
+                best = font;
+                bestRank = rank;
+                if (rank == 0) break;
             }
+            return best;
         }
         catch { }
         return null;
