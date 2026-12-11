@@ -1,7 +1,7 @@
 {
     "schemaVersion":  1,
-    "version":  "0.4.3",
-    "downloadUrl":  "https://github.com/YoungHoon02/astral-party-battle-log/releases/download/v0.4.3/AstralPartyBattleLog-v0.4.3.zip",
-    "sha256":  "a0fa967e116c5a3466c238885ae43047162d64ec75666e866964ae341a5e8a8b",
-    "size":  104746
+    "version":  "0.5.0",
+    "downloadUrl":  "https://github.com/YoungHoon02/astral-party-battle-log/releases/download/v0.5.0/AstralPartyBattleLog-v0.5.0.zip",
+    "sha256":  "1d8067591f2281640e814c5eb4a8d78a53b6822aeb14ec5a1e470165f4da1da0",
+    "size":  118129
 }
