@@ -12,7 +12,7 @@ using HarmonyLib;
 
 namespace AstralPartyBattleLog;
 
-[BepInPlugin(Guid, "Astral Party Battle Log", "0.4.3")]
+[BepInPlugin(Guid, "Astral Party Battle Log", "0.5.0")]
 public class Plugin : BasePlugin
 {
     public const string Guid = "astralparty.battlelog";
@@ -44,9 +44,9 @@ public class Plugin : BasePlugin
 
         ConfigEntry<bool> logCards = Config.Bind(
             "Output", "LogCards", true,
-            "공개된 카드를 남긴다. 종류까지 아는 건 보드에서 쓴 효과카드뿐이고, PK에 낸 카드는 " +
-            "서버가 uid만 보내서 '카드 제출'까지만 남는다. 손패 변경(HeroAttrEffect.Card)은 " +
-            "이 옵션과 무관하게 디코딩하지 않는다.");
+            "공개된 카드를 남긴다. 보드에서 쓴 효과카드, PK에 카드를 냈다는 사실과 PK 결과 화면에 나온 카드, " +
+            "모든 참가자의 손패 장수 변화(내 손패는 얻거나 잃은 카드 이름까지)다. 다른 플레이어의 손패 내용은 " +
+            "이 옵션과 무관하게 읽지 않는다. 끄면 손패와 PK 카드 정보를 아예 읽지 않는다.");
 
         ConfigEntry<bool> logChat = Config.Bind(
             "Output", "LogChat", true,
@@ -119,6 +119,8 @@ public class Plugin : BasePlugin
         };
         _logger = logger;
         SocketTap.OnFrame = logger.OnFrame;
+        SocketTap.OnLookahead = logger.SetLookahead;
+        SocketTap.OnDiag = Log.LogInfo;
         // 순수 .NET 이벤트라 IL2CPP 델리게이트 등록 금지에 걸리지 않는다.
         // 예약 큐가 아직 화면에 안 나간 줄을 파일로 넘긴 뒤에 파일을 닫는다.
         AppDomain.CurrentDomain.ProcessExit += (_, _) =>
@@ -199,6 +201,7 @@ public class Plugin : BasePlugin
         else
         {
             SocketTap.OnFrame = null;
+            SocketTap.OnLookahead = null;
             QueueReader.Disable("socket hook");
             Log.LogError("Socket patching failed - no battle logging will happen.");
         }
@@ -306,6 +309,7 @@ public class Plugin : BasePlugin
     public override bool Unload()
     {
         SocketTap.OnFrame = null;
+        SocketTap.OnLookahead = null;
         OverlaySchedule.Shutdown(unload: true);
         _logger?.Close();
         foreach (Harmony harmony in _harmonies) harmony.UnpatchSelf();

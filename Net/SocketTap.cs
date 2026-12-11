@@ -97,6 +97,7 @@ internal static class SocketTap
         if (received > max) return;
         for (int i = 0; i < received; i++) managed[i] = buffer[pending.Offset + i];
 
+        string? rejected = null;
         lock (Gate)
         {
             stream.Append(managed, 0, received);
@@ -104,15 +105,30 @@ internal static class SocketTap
             QueueTracker.BeginRead();
             try
             {
-                while (stream.TryDequeue(out FrameHeader header, out byte[] body))
+                // 한 번에 읽힌 프레임을 먼저 다 꺼내 둔다. 처리 순서는 그대로이고, 뒤에 올 프레임만 미리 보여 준다.
+                var frames = new List<(FrameHeader Header, byte[] Body)>();
+                while (stream.TryDequeue(out FrameHeader header, out byte[] body)) frames.Add((header, body));
+                var ahead = frames.ConvertAll(f => (f.Header.CmdId, f.Body));
+                for (int i = 0; i < frames.Count; i++)
                 {
-                    try { OnFrame?.Invoke(header, body); }
+                    try
+                    {
+                        OnLookahead?.Invoke(ahead, i + 1);
+                        OnFrame?.Invoke(frames[i].Header, frames[i].Body);
+                    }
                     catch { }
                 }
             }
             finally { QueueTracker.EndRead(); }
+            if (stream.Rejected) rejected = $"{stream.RejectReason} (frames before: {(stream.Produced ? "yes" : "no")})";
         }
+        if (rejected is not null) OnDiag?.Invoke($"[socket] stream dropped: {rejected}");
     }
+
+    public static Action<string>? OnDiag;
+
+    // 같은 읽기에서 이 프레임 뒤에 오는 프레임들(목록과 시작 위치). 손패 1040 뒤에 실제 목록 1109가 따라오기 때문이다.
+    public static Action<IReadOnlyList<(int CmdId, byte[] Body)>, int>? OnLookahead;
 }
 
 [HarmonyPatch]

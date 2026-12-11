@@ -1,6 +1,6 @@
 namespace AstralPartyBattleLog.Proto;
 
-// 게임 파서를 쓰지 않는 이유는 안전이다. 디코더가 없는 메시지(손패 등)는 실수로도 읽을 수 없다.
+// 게임 파서를 쓰지 않는 이유는 안전이다. 디코더가 없는 메시지·필드(상점 구매, 남의 손패 내용 등)는 실수로도 읽을 수 없다.
 internal struct ProtoReader
 {
     public const int WireVarint = 0;

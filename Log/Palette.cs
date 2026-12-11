@@ -27,6 +27,17 @@ internal static class Palette
 
     private static readonly Regex TagPattern = new("</?color[^>]*>", RegexOptions.Compiled);
 
+    // 아이콘 자리표. 파일과 글자 화면에는 word가, 아이콘을 그리는 창에는 key의 그림이 나간다.
+    public const char IconOpen = '', IconMid = '', IconClose = '';
+    private static readonly Regex IconPattern = new("([^]*)([^]*)", RegexOptions.Compiled);
+
+    public static string Icon(string key, string word) => $"{IconOpen}{key}{IconMid}{word}{IconClose}";
+
+    public static string Words(string line) =>
+        line.IndexOf(IconOpen) < 0 ? line : IconPattern.Replace(line, "$2");
+
+    public static Match NextIcon(string line, int start) => IconPattern.Match(line, start);
+
     public static string Wrap(string text, string hex) => $"<color=#{hex}>{text}</color>";
 
     public static string Player(string label, int slot) =>
@@ -61,6 +72,9 @@ internal static class Palette
 
     public static string Event(string text) => Wrap(text, "FFCC33");
 
-    public static string Strip(string line) =>
-        line.IndexOf('<') < 0 ? line : TagPattern.Replace(line, "");
+    public static string Strip(string line)
+    {
+        line = Words(line);
+        return line.IndexOf('<') < 0 ? line : TagPattern.Replace(line, "");
+    }
 }

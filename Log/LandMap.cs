@@ -67,6 +67,7 @@ internal sealed class LandMap
             }
         }
 
-        if (node != 0 && haveType) _typeByNode[node] = type;
+        // 칸 번호 0은 proto3가 생략해 보낸다. 번호 없이 종류만 온 항목은 0번 칸이다(예전에는 버려서 "땅 0번 칸"으로 나왔다).
+        if (haveType) _typeByNode[node] = type;
     }
 }

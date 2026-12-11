@@ -143,7 +143,7 @@ internal sealed class Roster
         {
             if (field == 10 && wire == ProtoReader.WireLength)
             {
-                // Hero는 손패(Cards, 8)도 품고 있다. HeroId(2) 말고는 읽지 말 것.
+                // Hero는 손패(Cards, 8)도 품고 있다. 손패는 Hands가 따로 다루므로 여기서는 HeroId(2) 말고 읽지 말 것.
                 if (!r.TryReadMessage(out var hero)) break;
                 while (hero.NextField(out int hf, out int hw))
                 {

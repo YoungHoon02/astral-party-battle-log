@@ -16,6 +16,9 @@ internal sealed class FrameReassembler
 
     public bool Produced { get; private set; }
 
+    // 게임 소켓이 버려지면 그 뒤 프레임이 모두 사라지므로 이유를 남긴다. 본문 내용은 넣지 않는다.
+    public string? RejectReason { get; private set; }
+
     public void Append(byte[] src, int offset, int count)
     {
         if (Rejected || count <= 0) return;
@@ -24,7 +27,12 @@ internal sealed class FrameReassembler
         {
             int want = _buf.Length;
             while (want < _len + count) want *= 2;
-            if (want > MaxBody * 2) { Rejected = true; return; }
+            if (want > MaxBody * 2)
+            {
+                Rejected = true;
+                RejectReason = $"buffer over {MaxBody * 2} bytes";
+                return;
+            }
             Array.Resize(ref _buf, want);
         }
 
@@ -42,6 +50,7 @@ internal sealed class FrameReassembler
         if (bodyLen < 0 || bodyLen > MaxBody)
         {
             Rejected = true;
+            RejectReason = $"declared body {bodyLen} bytes, cmd {ReadUInt16BE(_buf, 12)}";
             return false;
         }
 

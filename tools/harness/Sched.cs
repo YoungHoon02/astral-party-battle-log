@@ -545,8 +545,11 @@ static class Sched
         lg.OnFrame(new FrameHeader(Op.UpdateHeroAttr, 0, 0, 0), Frame.Cat(Frame.Fix64(1, 100), cardCause,
                    PkEffect(100, hp: true, gold: true), PkEffect(200, hp: true, gold: true)));
         seq = Seq();
-        ok = seq == "head|gold|hp|gold|hp" && got.TrueForAll(x => x.Group == got[0].Group);
-        Console.WriteLine($"  {(ok ? "OK  " : "FAIL")} PK5 PK가 아닌 원인은 대상별 원래 순서와 자기 그룹을 그대로 둔다: {seq}");
+        // 사람별 한 줄로 모으되 그 안의 순서는 원래대로(골드 → 체력)다.
+        ok = seq == "head|hp|hp" && got.TrueForAll(x => x.Group == got[0].Group)
+             && got.GetRange(1, 2).TrueForAll(x => x.Text.IndexOf("골드", StringComparison.Ordinal) >= 0
+                                                 && x.Text.IndexOf("골드", StringComparison.Ordinal) < x.Text.IndexOf("HP", StringComparison.Ordinal));
+        Console.WriteLine($"  {(ok ? "OK  " : "FAIL")} PK5 PK가 아닌 원인은 사람별 한 줄(원래 순서)로 자기 그룹을 그대로 둔다: {seq}");
         if (!ok) _fail++;
 
         got.Clear();

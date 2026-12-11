@@ -29,11 +29,20 @@ python tools/dump_tags.py <디컴파일루트> HeroHpChangeS2C
 
 | 메시지 | 필드 | 왜 안 읽나 |
 | --- | --- | --- |
-| `HeroAttrEffect` | 9 `Card` | 손패 변경. 마스킹된 `-1`이 오는 곳이다 |
 | `BattleRole` | 5 `UseCards` | 값이 카드 uid라 종류를 알 수 없다 (packed sfixed32) |
 | `Battle` | 4 `CardUseState` | `map<long, bool>` — 누가 냈는지만 담긴 UI 상태 |
-| `Player` | 10 `Hero`의 8 `Cards` | 손패. `Hero`에서는 `HeroId`(2)만 꺼낸다 |
 | `HeroHpChangeS2C` | — | 전부 읽는다 (5 `RealChangeHp`, 6 `RealHp` 포함) |
+
+## 범위를 좁혀 읽는 필드
+
+손패와 PK 카드는 읽되 화면에 공개되는 만큼만 읽는다(구현은 `Log/Hands.cs`와 `BattleLogger.DecodeRole`).
+
+| 메시지 | 필드 | 읽는 범위 |
+| --- | --- | --- |
+| `HeroAttrEffect` | 9 `Card` (`HeroCardChangeS2C`) | 항목 수(장수)만. `CardInfo`는 내 id의 목록에서만 열고, 0 이하 id가 섞이면 버린다 |
+| `Player` | 10 `Hero`의 8 `Cards` | 위와 같다. `Roster`는 여전히 `HeroId`(2)만 꺼낸다 |
+| `BattleRole` | 23 `CardCombatBonus` | PK 끝 프레임에서만 `CardId`(1). `CardBonus`(2)는 안 읽는다 |
+| `ConnectS2C` | 4 `Player`의 1 `Id` | 내 id. 손패를 가리는 데만 쓴다. 암호 키(1)·세션(2)·계정(3)과 `Player`의 나머지는 건너뛴다. 허용목록·덤프 밖에서 따로 처리한다 |
 
 ## 메시지별로 알아둘 것
 
@@ -44,7 +53,14 @@ python tools/dump_tags.py <디컴파일루트> HeroHpChangeS2C
 | `MonsterRefreshS2C`(1018) | **몹 명단은 `Room`이 아니라 여기서 온다.** Room만 읽으면 전투 상대가 전부 `?번호`로 남는다 |
 | `BattleUseCardS2C`(5036) | 공개 전에는 `CardId == 0`으로 온다. 게임도 그때만 "준비 완료" 표시를 띄운다(`FightLogic`) |
 | 〃 | **한 PK에 여러 장 낼 수 있다** (`RoundStartS2C.UseCardMaxNum`). 실측에서 한 사람이 3장을 냈다 — 제출 줄을 묶으면 안 되고, 같은 `CardId`(uid)가 다시 올 때만 막는다 |
-| `RoundStartS2C`(1015) | `PlayerId`(5)는 **받는 사람 자신**이다. 라운드 보상 골드·카드가 사람마다 달라 따로 보낸다(`BattleLogic.OnRoundStartS2C`가 자기 id와 비교). 첫 행동자가 아니므로 차례 주인으로 쓰지 않는다 |
+| `RoundStartS2C`(1015) | `PlayerId`(5)는 첫 행동자가 아니므로 차례 주인으로 쓰지 않는다. **내 id로도 쓰지 않는다.** 받는 사람 자신이라고 보고 내 손패를 가리는 데 썼지만, 2026-12-11 연습 판 두 번에서 내 id가 아니었다. 게임은 관전 중일 때만 이 값을 자기 id와 비교한다(`BattleLogic.OnRoundStartS2C`) |
+| `ConnectS2C`(5002) | 게임이 계정을 세우는 접속 응답(`GameLogicManager.InitAccount`). `Player.Id`가 `account.GetPlayerID()`다. 암호 키·세션이 함께 있어 허용목록에 넣지 않는다 |
+| `HeroCardChangeS2C`(1040 안, `HeroAttrEffect` 9) | **증감이 아니라 손패 전체 목록**이다. 게임은 직전 `CardCount`와의 차이를 띄운다(`CardLogic.OnCardChanged`, `show: true`). **남의 `CardId`도 실제 값으로 올 수 있다**(2026-12-11 연습 판, 봇 3명). 가려 온다고 기대하지 않는다. 반대로 **내 목록은 대부분 `-1`로 가려져 온다**(같은 날 8번 중 7번) |
+| `MoveS2C`(5028) | `{1: PlayerId, 2: NodeIds(packed sfixed32, 출발 칸 제외), 3: End}`. 실제로 걸은 칸 목록이다. 허용목록 밖에서 칸 수만 센다(UpSn 0만). 걷기가 끝난 뒤 덧붙는 이동은 이 메시지로만 온다 |
+| `Buff.Progress`(11) | 게임 버프 아이콘의 쌓인 수(`txt_Num`). `KeepRound`(5)는 남은 턴(`txt_Round`) |
+| `CauseOrigin`(source 7 HeroBuff) | id는 그 버프의 고유 번호(UniqueId)다. 설정 id가 아니다 |
+| `RoomHeroCardChangeS2C`(1109) | `{1: Cards, 2: PlayerId}`. 게임이 화면 표시 없이 손패 목록만 갱신하는 메시지다(`show: false`). **내 실제 목록이 이쪽으로 온다**(2026-12-11 확인). 1040 바로 뒤에 오고, 다음 소켓 읽기로 나뉘기도 한다. 허용목록 밖에서 따로 처리하며, 필드 순서상 `Cards`가 먼저라 주인을 먼저 확인한 뒤 내 것만 연다 |
+| `BattleS2C`(1007) | `BattleRole.CardCombatBonus`(23)는 uid가 아니라 **설정 id**다. 게임은 끝 프레임(`IsEnd`)에서만 결과 창에 그린다(`BattleShowDirector.GetPointInfos`) |
 | `SelectRelicS2C`(5212) | 칩 획득의 확정 신호. `!IsReroll && RelicId != 0` (`RelicLogic`) |
 | `HeroHpChangeS2C`(1040 안) | 화면 숫자는 `RealChangeHp`, 실제 HP는 `RealHp`(0이면 `HP + RealChangeHp`) — `BattleProperty.OnLifeChanged` |
 | 〃 | **최대 체력에서 회복을 받아도 `RealChangeHp`가 0이 아니다** (실측 10건, 전부 `CurrHp == MaxHp`). `CurrHp`와 `RealHp` 중 무엇이 화면 HP인지는 미확정 |
@@ -75,6 +91,8 @@ python tools/dump_tags.py <디컴파일루트> HeroHpChangeS2C
                              └ 선언: long
     6 UseCardMaxNum          fix32  WriteSFixed32  UseCardMaxNum
                              └ 선언: int
+    7 PlayerSkillCds         len    REPEATED       Message<HeroSkillCds>
+                             └ 선언: RepeatedField<HeroSkillCds>
 
 ===== ActionStartNotifyS2C =====
     1 PlayerId               fix64  WriteSFixed64  PlayerId
@@ -214,6 +232,8 @@ python tools/dump_tags.py <디컴파일루트> HeroHpChangeS2C
                              └ 선언: bool
     9 SkillPlayerId          fix64  WriteSFixed64  SkillPlayerId
                              └ 선언: long
+   10 CardContinuation       len    WriteMessage   (IMessage
+                             └ 선언: CardBattleContinuation
 
 ===== BattleRole =====
     1 PlayerId               fix64  WriteSFixed64  PlayerId
@@ -260,6 +280,32 @@ python tools/dump_tags.py <디컴파일루트> HeroHpChangeS2C
                              └ 선언: int
    23 CardCombatBonus        len    REPEATED       Message<cardCombat>
                              └ 선언: RepeatedField<cardCombat>
+   24 DodgePoint             fix32  WriteSFixed32  DodgePoint
+                             └ 선언: int
+
+===== cardCombat =====
+    1 CardId                 fix32  WriteSFixed32  CardId
+                             └ 선언: int
+    2 CardBonus              fix32  WriteSFixed32  CardBonus
+                             └ 선언: int
+
+===== HeroCardChangeS2C =====
+    1 PlayerId               fix64  WriteSFixed64  PlayerId
+                             └ 선언: long
+    2 Cards                  len    REPEATED       Message<CardInfo>
+                             └ 선언: RepeatedField<CardInfo>
+
+===== CardInfo =====
+    1 UniqueId               fix32  WriteSFixed32  UniqueId
+                             └ 선언: int
+    2 CardId                 fix32  WriteSFixed32  CardId
+                             └ 선언: int
+    3 PurifyNum              fix32  WriteSFixed32  PurifyNum
+                             └ 선언: int
+    4 IsTemp                 varint WriteBool      IsTemp
+                             └ 선언: bool
+    5 BattleCost             fix32  WriteSFixed32  BattleCost
+                             └ 선언: int
 
 ===== Buff =====
     1 UniqueId               fix64  WriteSFixed64  UniqueId

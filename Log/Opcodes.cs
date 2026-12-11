@@ -5,11 +5,19 @@ namespace AstralPartyBattleLog.Log;
 /// <summary><c>Core.Net.RPCMsgManager</c>에서 추출한 cmdID. 전체 표는 <c>docs/cmdid-table.tsv</c>.</summary>
 internal static class Op
 {
+    // 접속 응답. 암호 키·세션·계정 정보가 함께 와서 허용목록에 넣지 않는다. 내 id만 따로 꺼낸다.
+    public const int Connect = 5002;
+
+    // 손패 실제 목록(화면 표시 없음). 남의 목록도 같은 메시지라 허용목록에 넣지 않고 내 것만 연다(Hands.UpdateOwnList).
+    public const int RoomHeroCardChange = 1109;
+
     public const int RoundStart = 1015;
     public const int GameFinish = 1016;
     public const int UpdateHeroAttr = 1040;
     public const int GameRoundChange = 1117;
     public const int MoveAgain = 5044;
+    // 걷기. 칸 번호 목록만 있다. 허용목록에 넣지 않고 칸 수만 센다(BattleLogger.DecodeMove).
+    public const int Move = 5028;
 
     public const int Battle = 1007;
 
@@ -118,6 +126,7 @@ internal static class BuffOrigin
         9 => ("럭키스타", null),
         10 => ("방 규칙", null),
         11 => ("레벨", null),
+        12 => ("건물", "building"),
         _ => ("", null),
     };
 }

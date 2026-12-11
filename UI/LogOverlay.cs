@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using AstralPartyBattleLog.Log;
 using AstralPartyBattleLog.Net;
 using BepInEx.Logging;
 using UnityEngine;
@@ -99,7 +100,8 @@ internal static class LogOverlay
 
     // 폭 = 폰트 비례항 + 고정 여백. 여백까지 비례시키면 작은 FontSize에서 줄이 잘린다.
     private const float WidthMargin = HeaderLeft + PadX;
-    private const float TextWidthPerFontSize = 32f;
+    // 2026-12-11 새 줄 형식 기준 한 판 291줄 중 30글자 폭을 넘는 줄은 3개(1%)다. 28이면 8개로 늘어 30에 둔다.
+    private const float TextWidthPerFontSize = 30f;
 
     public static int MaxLines = 14;
     public static int FontSize = 15;
@@ -123,6 +125,7 @@ internal static class LogOverlay
                             Vector2 position, Action<Vector2> savePosition)
     {
         _log = log;
+        IconAtlas.Init(log);
         MaxLines = Math.Max(1, maxLines);
         FontSize = Math.Max(8, fontSize);
         ToggleKey = toggleKey;
@@ -210,7 +213,7 @@ internal static class LogOverlay
                     case SignalKind.Line:
                         // 라운드 신호보다 줄이 먼저 올 수 있다(방 입장 시 참가자 목록).
                         if (Pages.Count == 0) OpenPage(0);
-                        Pages[^1].Lines.Add(signal.Text!);
+                        OverlayLines.Append(Pages[^1].Lines, signal.Text!);
                         _dirty = true;
                         break;
                     case SignalKind.Page:
@@ -233,6 +236,8 @@ internal static class LogOverlay
                         break;
                 }
             }
+
+            if (_root is not null && IconAtlas.Tick()) _dirty = true;
 
             if (!_dirty) return;
             _dirty = false;
@@ -499,6 +504,7 @@ internal static class LogOverlay
         {
             _header.text = "";
             _text.text = "";
+            IconRows.Hide();
             return;
         }
 
@@ -518,7 +524,17 @@ internal static class LogOverlay
         string hint = _following ? "" : "   (최신 아님)";
         _header.text = $"Round {page.Round}{position}{hint}";
 
-        _text.text = string.Join("\n", page.Lines.Skip(_offset).Take(MaxLines));
+        var visible = page.Lines.Skip(_offset).Take(MaxLines).ToList();
+        if (IconAtlas.Ready && IconRows.HasIcons(visible))
+        {
+            _text.text = "";
+            float first = _firstLine > 0f ? _firstLine : FontSize * 1.45f;
+            float pitch = _linePitch > 0f ? _linePitch : FontSize * 1.45f;
+            IconRows.Draw(_text, visible, first, pitch);
+            return;
+        }
+        IconRows.Hide();
+        _text.text = string.Join("\n", visible.Select(Palette.Words));
     }
 
     private static string FooterText() => $"v{ReleaseCheck.Current}";

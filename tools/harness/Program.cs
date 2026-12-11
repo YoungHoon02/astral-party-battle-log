@@ -250,9 +250,9 @@ class Program
              BuffOp(950, 31, 101, 2), BuffOp(950, 32, 102, 2), BuffOp(950, 33, 103, 2),
              BuffOp(951, 34, 104, 2), BuffOp(952, 35, 105, 2));
         Console.WriteLine("=== 쓰러짐 버프 해제 묶기 ===");
-        bool l1 = fell.Exists(l => l == "버프 해제 ?1 3개 (쓰러짐)") && !fell.Exists(l => l.StartsWith("버프 해제 ?1 ") && !l.EndsWith("(쓰러짐)"));
-        bool l2 = fell.Exists(l => l.StartsWith("버프 해제 ?2") && !l.Contains("쓰러짐"));
-        bool l3 = fell.Exists(l => l.StartsWith("버프 해제 ?3") && !l.Contains("개 (쓰러짐)"));
+        bool l1 = fell.Exists(l => l == "?1 -버프 3개 (쓰러짐)") && !fell.Exists(l => l.StartsWith("?1 -버프") && !l.EndsWith("(쓰러짐)"));
+        bool l2 = fell.Exists(l => l.StartsWith("?2 -버프") && !l.Contains("쓰러짐"));
+        bool l3 = fell.Exists(l => l.StartsWith("?3 -버프") && !l.Contains("개 (쓰러짐)"));
         Console.WriteLine($"  {(l1 ? "OK  " : "FAIL")} L1 쓰러진 대상의 해제 3개 → 한 줄");
         Console.WriteLine($"  {(l2 ? "OK  " : "FAIL")} L2 살아 있는 대상은 그대로");
         Console.WriteLine($"  {(l3 ? "OK  " : "FAIL")} L3 해제가 하나면 원래 줄 유지");
@@ -318,13 +318,13 @@ class Program
             sj.OnFrame(new FrameHeader(Op.UseEffectCard, 0, 0, 0), Frame.Cat(Frame.Fix64(1, 830), Frame.Fix32(2, 43))));
         var nCases = new (string Label, List<string> Got, string[] Want)[]
         {
-            ("N1 차례 주인이 아닌 사람이 받은 골드 → 받은 사람이 주어", n1, new[] { "[R?] ?2", "?2 골드 8→15  +7", "· ?1 행동 시작" }),
-            ("N2 차례 주인이 받은 것 → 그대로 차례 주인", n2, new[] { "[R?] ?1", "치유 ?1 3→1 (-2)" }),
-            ("N3 여러 명이 받은 것 → 주어 없이 원인만", n3, new[] { "[R?] (라운드 보상)", "?3 골드 4→10  +6", "?4 골드 14→19  +5" }),
-            ("N4 스택 이름은 게임 버프 이름", n4, new[] { "[R?] ?2", "【표식】 ?2 0→2 (+2)" }),
-            ("N5 레벨 업", n5, new[] { "[R?] ?1", "?1 골드 18→3  -15", "?1 레벨 업 → Lv1" }),
-            ("N6 카드 이름과 같은 버프는 카드 줄에 잇는다", n6, new[] { "[R?] ?1 효과카드 \"폭탄\"", "버프 부여 ?1 \"폭탄\"" }),
-            ("N7 다른 이름의 버프는 따로 머리줄", n7, new[] { "[R?] ?1 효과카드 \"폭탄\"", "[R?] ?1", "버프 부여 ?1 \"광폭\"" }),
+            ("N1 차례 주인이 아닌 사람이 받은 골드 → 받은 사람이 주어", n1, new[] { "[R?] ?2 골드 15 +7", "[R?] ▶ ?1" }),
+            ("N2 차례 주인이 받은 것 → 그대로 차례 주인", n2, new[] { "[R?] ?1 치유 1 -2" }),
+            ("N3 여러 명이 받은 것 → 주어 없이 원인만", n3, new[] { "[R?] (라운드 보상)", "?3 골드 10 +6", "?4 골드 19 +5" }),
+            ("N4 스택 이름은 게임 버프 이름", n4, new[] { "[R?] ?2 【표식】 2 +2" }),
+            ("N5 레벨 업은 같은 사람의 다른 결과와 한 줄", n5, new[] { "[R?] ?1 골드 3 -15 · 레벨 업 Lv1" }),
+            ("N6 카드 이름과 같은 버프는 카드 줄에 잇는다", n6, new[] { "[R?] ?1 효과카드 \"폭탄\"", "?1 +버프 \"폭탄\"" }),
+            ("N7 다른 이름의 버프는 따로 줄", n7, new[] { "[R?] ?1 효과카드 \"폭탄\"", "[R?] ?1 +버프 \"광폭\"" }),
             ("N8 건물 카드는 건물카드로 적는다", n8, new[] { "[R?] ?1 건물카드 \"질주 버섯\"" }),
         };
         foreach (var c in nCases)
@@ -475,7 +475,7 @@ class Program
         var q3 = new BattleLogger(log, null, false, new HashSet<int>(), false, true, qNames, cacheB);
         q3.Mirror = (s, k, g, u, _) => q3Lines.Add(Palette.Strip(s).Trim());
         q3.OnFrame(new FrameHeader(Op.ActionStartNotify, 0, 0, 0), Frame.Fix64(1, 4242));
-        bool q3ok = q3Lines.Exists(l => l.Contains("패니 행동 시작"));
+        bool q3ok = q3Lines.Exists(l => l.Contains("▶ 패니"));
 
         q3.OnFrame(new FrameHeader(Op.MatchSuccess, 0, 0, 0), Array.Empty<byte>());
         bool q4ok = !File.Exists(cachePath) && cacheB.Count == 0;
@@ -536,7 +536,7 @@ class Program
         r3.Mirror = (s, k, g, u, _) => r3Lines.Add(Palette.Strip(s).Trim());
         r3.OnFrame(new FrameHeader(Op.RunningGame, 0, 0, 0), Room(999, 7171, "새방", 0, 1001));
         r3.OnFrame(new FrameHeader(Op.ActionStartNotify, 0, 0, 0), Frame.Fix64(1, 6161));
-        bool r2ok = r3Lines.Exists(l => Unresolved(l) && l.Contains("행동 시작"));
+        bool r2ok = r3Lines.Exists(l => Unresolved(l) && l.Contains("▶ "));
 
         if (File.Exists(cachePath)) File.Delete(cachePath);
         var cacheF = new RosterCache(cachePath, _ => { });
@@ -792,9 +792,9 @@ class Program
         for (int i = 0; i < 500; i++) fl.OnFrame(new FrameHeader(Op.ThrowDice, 0, 0, 0), Frame.Cat(Frame.Fix32(1, 3), Frame.Fix64(3, 2)));
         fl.Close();
         string[] got = File.ReadAllLines(file);
-        // 새 판은 명단 번호도 다시 매기므로 줄 2의 대상이 ?1이다. 비우기 전의 줄 1이 남았다면 "행동 시작"이 둘이 된다.
-        bool clean = got.Length == 501 && got[0].EndsWith("· ?1 행동 시작")
-                     && Array.FindAll(got, l => l.Contains("행동 시작")).Length == 1 && !Array.Exists(got, l => l.Contains("지난 판"));
+        // 새 판은 명단 번호도 다시 매기므로 줄 2의 대상이 ?1이다. 비우기 전의 줄 1이 남았다면 차례 줄이 둘이 된다.
+        bool clean = got.Length == 501 && got[0].EndsWith("[R?] ▶ ?1")
+                     && Array.FindAll(got, l => l.Contains("▶ ")).Length == 1 && !Array.Exists(got, l => l.Contains("지난 판"));
         bool stamped = Array.TrueForAll(got, l => l.Length > 13 && l[2] == ':' && l[12] == ' ');
         Console.WriteLine($"  {(clean ? "OK  " : "FAIL")} F1 비우기 뒤의 줄만 남고 순서 유지 ({got.Length}줄, 첫 줄: {got[0]})");
         Console.WriteLine($"  {(stamped ? "OK  " : "FAIL")} F2 모든 줄에 시각이 찍힘");
@@ -829,6 +829,8 @@ class Program
         ExpectRelease("U4 모르는 스키마는 무시", Index("0.4.0", schema: 2), "무시: unknown index schema");
         ExpectRelease("U5 해시 형식이 틀리면 무시", Index("0.4.0", sha: "zz"), "무시: bad package digest");
 
+        fails += HandTests.Run(dir);
+        fails += FormatTests.Run(dir);
         fails += QueueTests.Run();
         fails += HealthTests.Run();
         fails += ReplayTests.Run(dir);

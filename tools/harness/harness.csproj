@@ -18,6 +18,7 @@
   <ItemGroup>
     <Compile Include="$(SrcDir)\Proto\ProtoReader.cs" />
     <Compile Include="$(SrcDir)\Log\BattleLogger.cs" />
+    <Compile Include="$(SrcDir)\Log\Hands.cs" />
     <Compile Include="$(SrcDir)\Log\NameTable.cs" />
     <Compile Include="$(SrcDir)\Log\RosterCache.cs" />
     <Compile Include="$(SrcDir)\Log\Roster.cs" />
@@ -39,6 +40,8 @@
     <Compile Include="$(SrcDir)\UI\OverlaySchedule.Queue.cs" />
     <Compile Include="$(SrcDir)\UI\ScheduleHealth.cs" />
     <Compile Include="$(SrcDir)\UI\ScreenCandidates.cs" />
+    <Compile Include="$(SrcDir)\UI\OverlayLines.cs" />
+    <Compile Include="$(SrcDir)\UI\FguiPackage.cs" />
     <Compile Include="$(SrcDir)\Log\ReplayWriter.cs" />
     <Compile Include="$(SrcDir)\Log\NameConfig.cs" />
   </ItemGroup>

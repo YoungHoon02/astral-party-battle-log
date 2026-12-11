@@ -148,6 +148,11 @@ if (model.CardId == 0) BattleSceneController.inst.directorManager.ShowReadyLabel
 상대가 카드를 냈을 때 `CardId == 0`(플레이스홀더)이 오고 클라는 "준비완료"
 라벨만 띄운다. 실제 카드 ID는 공개 시점에야 도착.
 
+> 2026-12-11 정정: 공개 시점의 `BattleUseCardS2C.CardId`는 설정 id가 아니라 매치 안의 카드 uid다
+> ([ARCHITECTURE.md](ARCHITECTURE.md) "로그에 이름을 못 붙이는 id"). 카드 종류(설정 id)는 PK 끝 프레임의
+> `BattleRole.CardCombatBonus`(필드 23)에 점수를 더한 카드만 실려 오고, 게임이 그 순간 PK 결과 창에 그린다
+> (같은 문서 "PK 결과 카드").
+
 ## 한계
 
 - 이건 **클라 코드로부터 서버 동작을 추론한 것**이다. 서버가 최종 권위이고,
@@ -163,6 +168,11 @@ if (model.CardId == 0) BattleSceneController.inst.directorManager.ShowReadyLabel
 
 원래 우려했던 "PVP에서 상대 패를 읽을 수 있다"는 리스크는 **데이터가 애초에
 오지 않으므로 상당 부분 해소**된다. 절제가 아니라 부재로 보장되는 쪽.
+
+> 2026-12-11 정정: 실제 트래픽에서는 반대였다. 연습 판(봇 3명, MapType 9)에서 남의 손패가 명단(`Room`의
+> `Hero.Cards`)과 게임 상태(`cardContainer`) 양쪽에 모두 실제 카드 id(양수)로 와 있었다. 라이브 브리지로
+> 양수·0 이하 개수만 셌다. 사람과 하는 판에서는 확인하지 않았다. "데이터가 오지 않는다"에 기대지 말고, 남의
+> 손패 내용은 코드가 읽지 않는 것으로 지킨다. 전투 로그는 접속 응답의 내 id로만 내 손패를 가린다.
 
 그래도 허용목록(allowlist) 설계는 유지할 것 —
 감사하지 않은 경로(주사위/이벤트)가 남아 있고, 서버 마스킹 버그가 생기면
