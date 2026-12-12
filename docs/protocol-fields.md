@@ -3,7 +3,7 @@
 이 문서는 프로토콜 디코더를 수정하거나 검증하는 개발자를 위한 필드 참조표입니다.
 사용 방법과 일반적인 동작은 [README](../README.md)를 확인해 주세요.
 
-`Log/BattleLogger.cs`는 protobuf를 손으로 읽는다. **필드 번호나 wire type을 잘못 잡으면
+`Log/BattleLogger*.cs`는 protobuf를 손으로 읽는다. **필드 번호나 wire type을 잘못 잡으면
 예외 없이 조용히 0이 나오거나 필드가 통째로 건너뛰어진다.** 그래서 디코더를 고치기 전에
 이 표와 대조한다.
 

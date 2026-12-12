@@ -17,7 +17,7 @@
        검증 대상과 실제 배포 코드가 갈라질 수 없다. -->
   <ItemGroup>
     <Compile Include="$(SrcDir)\Proto\ProtoReader.cs" />
-    <Compile Include="$(SrcDir)\Log\BattleLogger.cs" />
+    <Compile Include="$(SrcDir)\Log\BattleLogger*.cs" />
     <Compile Include="$(SrcDir)\Log\Hands.cs" />
     <Compile Include="$(SrcDir)\Log\NameTable.cs" />
     <Compile Include="$(SrcDir)\Log\RosterCache.cs" />

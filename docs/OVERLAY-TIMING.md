@@ -37,7 +37,7 @@
 | 위치 | 역할 |
 | --- | --- |
 | `Log/LineKind.cs` | 사건 종류 |
-| `Log/BattleLogger.cs` | 패킷마다 종류·그룹을 정하고 줄에 붙여 넘긴다 |
+| `Log/BattleLogger*.cs` | 패킷마다 종류·그룹을 정하고 줄에 붙여 넘긴다 |
 | `UI/OverlaySchedule.cs` | 사건을 순서대로 예약하고 동기화 지점을 반영한다. Unity에 의존하지 않는다 |
 | `UI/FramePump.cs` | 매 프레임 시계·배속을 넘기고 기한이 된 줄을 꺼낸다 |
 | `UI/LogOverlay.cs` | 기존 그대로 그린다 |

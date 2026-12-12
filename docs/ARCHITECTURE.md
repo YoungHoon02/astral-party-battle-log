@@ -63,7 +63,21 @@ Socket.EndReceive   Postfix ─┘   (소켓별 상태)   (35바이트 BE 헤더
   소켓(HTTP 등)은 `Rejected`로 표시하고 이후 입력을 버린다.
 - `Proto/ProtoReader.cs` — 최소 protobuf 리더. 게임 파서를 쓰지 않는다.
 - `Log/Opcodes.cs` — cmdID 상수와 허용목록.
-- `Log/BattleLogger.cs` — 디코드 + 렌더링.
+- `Log/BattleLogger*.cs` — 디코드 + 렌더링. 한 클래스(`partial`)를 게임 개념별 파일로 나눴다. 상태 필드와
+  그 초기화(`ResetXxx`)는 그 상태를 쓰는 파일에 있고, 판이 바뀔 때 `BattleLogger.cs`의 `Reset`이 모두 부른다.
+
+  | 파일 | 담는 것 |
+  | --- | --- |
+  | `BattleLogger.cs` | 생성자, 메시지 분배(`OnFrame`), 1040 미루기, 판 시작·초기화, 출력, 카드 이름 도우미 |
+  | `.Said.cs` | 이미 말한 원인 추적(같은 사건을 머리줄로 두 번 쓰지 않기) |
+  | `.Turn.cs` | 라운드·차례·주사위·이동·추가 이동 |
+  | `.Cards.cs` | 이벤트 칸 발동·PK 카드 제출·효과카드·칩 선택 |
+  | `.Chat.cs` | 빠른 대화·핑 |
+  | `.Pk.cs` | PK 줄·결과 카드 |
+  | `.Effects.cs` | 1040 결과를 사람별 한 줄로 묶기·송금 합치기 |
+  | `.EffectParts.cs` | 1040 효과 조각 해석(원인·HP·골드·손패·능력치·레벨) |
+  | `.Buffs.cs` | 버프 추적·표기 |
+  | `.Land.cs` | 땅 버프·소환·스킬 이동 |
 
 - `Log/Roster.cs` — playerId → `1P` / `마법 찻주전자1` 표시명.
 - `Log/NameTable.cs` — id → 이름 (`names.tsv`).
