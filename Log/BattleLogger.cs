@@ -20,6 +20,9 @@ internal sealed partial class BattleLogger
 
     public bool LogChat { get; init; } = true;
 
+    // 시험이 시간 창(SaidWindow 등)을 실제로 기다리지 않게 바꿔 끼운다.
+    internal Func<DateTime> Now { get; set; } = () => DateTime.UtcNow;
+
     // 마지막 값은 주사위 줄이면 캐릭터 주사위 눈을 두 자리씩 담은 값("5+2" → 205, 모르면 0),
     // PK 줄이면 반격 여부(1/0), 차례 시작 줄이면 차례 배너가 뜨지 않는지(1/0)다. 화면 신호 짝짓기용(docs/SIGNAL-GATING.md).
     public Action<string, LineKind, long, int, int>? Mirror;
@@ -103,6 +106,8 @@ internal sealed partial class BattleLogger
         public readonly PartKind Kind;
         public string? Tag;
         public string Tail = "";
+        // 값이 그대로인 버프 갱신이 능력치 원인으로 붙을 때 괄호 안에 쓸 것: "이름"(창에서는 버프 아이콘).
+        public string? CauseNote;
 
         public Part(long pid, string text, PartKind kind = PartKind.Other)
         {
@@ -144,7 +149,7 @@ internal sealed partial class BattleLogger
         // 허용목록 밖(걷기 등)이나 일찍 돌아가는 프레임도 게임 대기열에는 들어가므로, 어떤 분기보다 먼저 도착을 센다.
         long arrival = QueueTracker.Arrive(cmdId, header.DownSn, errId);
 
-        if (_goldHold is { } waiting && DateTime.UtcNow - waiting.At > GoldPairWindow) FlushGold();
+        if (_goldHold is { } waiting && Now() - waiting.At > GoldPairWindow) FlushGold();
 
         bool updatesRoster = cmdId is Op.MonsterRefresh or Op.RunningGame or Op.StartGame;
         if (cmdId != Op.MonsterRefresh) _frameSeq++;
@@ -300,13 +305,13 @@ internal sealed partial class BattleLogger
             _deferred.Dequeue();
             Diag("[game] deferred UpdateHeroAttr queue full, dropped 1");
         }
-        _deferred.Enqueue((body, _group, _kind, _units, _battleGroup, _frameSeq, DateTime.UtcNow));
+        _deferred.Enqueue((body, _group, _kind, _units, _battleGroup, _frameSeq, Now()));
     }
 
     // 앞 항목이 풀려야 뒤 항목도 나간다. 기한은 도착 순서대로 단조라 앞이 안 끝났으면 뒤도 안 끝났다.
     private void DrainDeferred()
     {
-        DateTime now = DateTime.UtcNow;
+        DateTime now = Now();
         while (_deferred.Count > 0)
         {
             var d = _deferred.Peek();

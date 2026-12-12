@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using System.Text.RegularExpressions;
 using AstralPartyBattleLog.Proto;
 
 namespace AstralPartyBattleLog.Log;
@@ -96,7 +95,7 @@ internal sealed partial class BattleLogger
     private void AddLose(List<Part> parts, long pid, BuffInfo b, long causeSource, long causeId)
     {
         if (BuffPart(pid, b, BuffEvent.Lose, null, causeSource, causeId) is not { } part) return;
-        bool down = _downAt.TryGetValue(pid, out var at) && DateTime.UtcNow - at < DownWindow;
+        bool down = _downAt.TryGetValue(pid, out var at) && Now() - at < DownWindow;
         if (!down || b.SourceKind == RelicOrigin)
         {
             parts.Add(part);
@@ -158,25 +157,16 @@ internal sealed partial class BattleLogger
         if (kind == BuffEvent.Gain) return new Part(pid, $"+{label}{Counters(null, b)}", PartKind.Buff);
         if (kind == BuffEvent.Lose) return new Part(pid, $"-{label}", PartKind.Buff);
         string changed = Counters(prev, b);
-        return new Part(pid, $"{label}{changed}", changed.Length > 0 ? PartKind.Buff : PartKind.BuffBare);
+        if (changed.Length > 0) return new Part(pid, $"{label}{changed}", PartKind.Buff);
+        string name = DescribeBuff(b).Trim();
+        return new Part(pid, label, PartKind.BuffBare) { CauseNote = name.Length > 0 ? WithBuffIcon(b, name) : null };
     }
 
     // 창에서는 게임 버프 아이콘 하나가 `버프 "이름"`을 대신한다. 파일에는 글자가 그대로 남는다.
-    private string BuffLabel(BuffInfo b)
-    {
-        string text = BuffWord + DescribeBuff(b);
-        return _names.Lookup("bufficon", b.Id) is { } icon ? Palette.TextureIcon(icon, text) : text;
-    }
+    private string BuffLabel(BuffInfo b) => WithBuffIcon(b, BuffWord + DescribeBuff(b));
 
-    // `버프 "이름"`에서 앞 단어를 뗀다. 아이콘 자리표면 그림은 두고 글자에서만 뗀다.
-    private static string WithoutBuffWord(string label)
-    {
-        Match m = Palette.NextIcon(label, 0);
-        if (m.Success && m.Index == 0)
-            return Palette.Icon(m.Groups[1].Value, m.Groups[2].Value.Substring(BuffWord.Length).Trim())
-                   + label.Substring(m.Length);
-        return label.Substring(BuffWord.Length).Trim();
-    }
+    private string WithBuffIcon(BuffInfo b, string text) =>
+        _names.Lookup("bufficon", b.Id) is { } icon ? Palette.TextureIcon(icon, text) : text;
 
     // 게임 버프 아이콘의 두 숫자다(UIButton_Buff): 쌓인 수 Progress와 남은 턴 KeepRound. 0이면 게임도 숨긴다.
     // 직전 값을 알면 바뀐 것을 화살표로 적는다.

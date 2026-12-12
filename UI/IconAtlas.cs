@@ -46,21 +46,22 @@ internal static class IconAtlas
     private static readonly Dictionary<string, (string AtlasKey, FguiPackage.Sprite Sprite)> Places = new();
     private static readonly Dictionary<string, (Texture Texture, Rect Uv, float Aspect)> Icons = new();
 
-    // 버프 아이콘처럼 줄에 처음 나올 때 불러오는 텍스처. 실패한 이름은 다시 부르지 않고 글자로 둔다.
-#pragma warning disable CS8618
-    private static readonly Dictionary<string, AsyncOperationHandle<Texture>> Pending = new();
-#pragma warning restore CS8618
-    private static readonly HashSet<string> Missing = new();
-    private const int MaxLoose = 256;
-
     public static bool Ready => _phase == Phase.Ready;
 
-    public static void Init(ManualLogSource log) => _log = log;
+    public static void Init(ManualLogSource log)
+    {
+        _log = log;
+        TextureIcons.Init(log);
+    }
 
     public static bool TryGet(string key, out Texture texture, out Rect uv, out float aspect)
     {
-        if (_phase == Phase.Ready && !Icons.ContainsKey(key)) Request(key);
-        if (_phase == Phase.Ready && Icons.TryGetValue(key, out var icon))
+        // 낱장 텍스처도 고정 아이콘이 준비된 뒤에만 부른다. 그 전에는 Addressables가 아직 준비되지 않았을 수 있다.
+        if (key.StartsWith(Palette.TexturePrefix, StringComparison.Ordinal))
+        {
+            if (_phase == Phase.Ready) return TextureIcons.TryGet(key, out texture, out uv, out aspect);
+        }
+        else if (_phase == Phase.Ready && Icons.TryGetValue(key, out var icon))
         {
             texture = icon.Texture;
             uv = icon.Uv;
@@ -76,7 +77,7 @@ internal static class IconAtlas
     // 다시 그려야 하는 프레임에만 true다(Ready가 됐거나 새 텍스처가 들어왔다).
     public static bool Tick()
     {
-        if (_phase == Phase.Ready) return PollLoose();
+        if (_phase == Phase.Ready) return TextureIcons.Poll();
         if (_phase == Phase.Failed) return false;
         int frame = Time.frameCount;
         if (frame < WarmupFrames) return false;
@@ -177,51 +178,6 @@ internal static class IconAtlas
         return true;
     }
 
-    private static void Request(string key)
-    {
-        if (!key.StartsWith(Palette.TexturePrefix, StringComparison.Ordinal)
-            || Pending.ContainsKey(key) || Missing.Contains(key)) return;
-        if (Icons.Count + Pending.Count >= MaxLoose)
-        {
-            Missing.Add(key);
-            return;
-        }
-        try
-        {
-            // 게임 TextureManager.AsyncLoad와 같은 이름·형식으로 부른다.
-            Pending[key] = Addressables.LoadAssetAsync<Texture>(
-                (Il2CppSystem.String)key.Substring(Palette.TexturePrefix.Length));
-        }
-        catch (Exception e)
-        {
-            Missing.Add(key);
-            _log?.LogWarning($"Overlay icon {key} could not be requested: {e.Message}");
-        }
-    }
-
-    private static bool PollLoose()
-    {
-        if (Pending.Count == 0) return false;
-        bool added = false;
-        List<string>? done = null;
-        foreach (var (key, handle) in Pending)
-        {
-            if (!handle.IsDone) continue;
-            (done ??= new List<string>()).Add(key);
-            if (handle.Status == AsyncOperationStatus.Succeeded && handle.Result is { } texture && texture.height > 0)
-            {
-                Icons[key] = (texture, new Rect(0f, 0f, 1f, 1f), (float)texture.width / texture.height);
-                added = true;
-                continue;
-            }
-            Missing.Add(key);
-            Release(handle);
-            _log?.LogWarning($"Overlay icon {key} did not load; its words are shown instead.");
-        }
-        if (done is not null) foreach (string key in done) Pending.Remove(key);
-        return added;
-    }
-
     private static void Fail(string why)
     {
         _phase = Phase.Failed;
@@ -230,7 +186,7 @@ internal static class IconAtlas
         Descs.Clear();
     }
 
-    private static void Release<T>(AsyncOperationHandle<T> handle)
+    internal static void Release<T>(AsyncOperationHandle<T> handle)
     {
         try
         {

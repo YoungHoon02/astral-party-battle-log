@@ -130,8 +130,10 @@ static class FormatTests
             Frame.Msg(3, Frame.Cat(BitConverter.GetBytes(Me), BitConverter.GetBytes(Other)))));
         string ev1 = string.Join(" / ", got);
         Check("FM7c 이벤트 칸 발동은 이벤트 이름을 줄 앞에", ev1 == "[R?] 패니 이벤트 \"장점 교환\" → 루루", ev1);
-        System.Threading.Thread.Sleep(2100);
+        DateTime later = DateTime.UtcNow.AddSeconds(5);
+        lg.Now = () => later;
         string ev2 = Attr(Frame.Fix64(1, Me), Cause(3, Swap), Hp(Other, 8, 4), Hp(Me, 4, 8));
+        lg.Now = () => DateTime.UtcNow;
         Check("FM7d 이벤트 결과는 늦게 와도 발동 줄 아래에 이벤트 이름 없이", !ev2.Contains("이벤트") && ev2.Contains("루루 HP 4/10 -4"), ev2);
 
         var advanced = new List<LineKind>();

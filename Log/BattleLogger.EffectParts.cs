@@ -223,7 +223,7 @@ internal sealed partial class BattleLogger
 
         if (filtered.Length > 0) return null;
 
-        if (curr <= 0 && ori > 0) _downAt[pid] = DateTime.UtcNow;
+        if (curr <= 0 && ori > 0) _downAt[pid] = Now();
         else if (curr > 0) _downAt.Remove(pid);
 
         // RealChangeHp 없이 HP만 움직였다면 전후 차이가 유일한 사실이다.

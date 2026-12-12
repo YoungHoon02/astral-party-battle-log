@@ -83,11 +83,7 @@ internal sealed partial class BattleLogger
             : _msgTargets.Count == 0 || _msgTargets.Contains(_turnOwner) ? _turnOwner
             : _msgTargets.Count == 1 ? _msgTargets.First()
             : 0;
-        // 원인 없는 메시지는 앞 줄의 결과가 아니다. 사람별 한 줄로 합친 뒤로는 들여쓰면 앞 줄 때문에 생긴 일처럼 읽힌다.
-        bool alreadySaid = causeSource != 0 && causeSource == _saidSource
-                           && (causeSource == BattleCause || (causeId == _saidId && who == _saidActor))
-                           && DateTime.UtcNow - _saidAt < SaidWindow
-                           || causeSource == EventCause && _triggered == (who, causeId);
+        bool alreadySaid = IsAlreadySaid(causeSource, causeId, who);
 
         string? promoted = null;
         if (_causeSkillLine is { } skillLine)
@@ -98,7 +94,7 @@ internal sealed partial class BattleLogger
         }
 
         if (!alreadySaid && cause.Length == 0 && _saidSource == CardCause && _saidCardName is { } card
-            && DateTime.UtcNow - _saidAt < SaidWindow
+            && Now() - _saidAt < SaidWindow
             && parts.TrueForAll(p => p.Kind == PartKind.Hand || Palette.Strip(p.Full).Contains(card)))
             alreadySaid = true;
 
@@ -116,7 +112,7 @@ internal sealed partial class BattleLogger
                 CauseSource = causeSource, CauseId = causeId, CauseText = cause,
                 Lines = FormatBlock(cause, who, parts, headerless: false, promoted),
                 Hands = handParts,
-                At = DateTime.UtcNow, Kind = _kind, Group = _group,
+                At = Now(), Kind = _kind, Group = _group,
             };
             return;
         }
@@ -199,8 +195,7 @@ internal sealed partial class BattleLogger
             else if (parts[i].Kind == PartKind.Stat) stat = i;
         }
         if (stat < 0 || bareCount != 1) return parts;
-        string name = WithoutBuffWord(parts[bare].Text);
-        if (Palette.Words(name).Trim().Length == 0) return parts;
+        if (parts[bare].CauseNote is not { } name) return parts;
 
         var merged = new List<Part>(parts);
         merged[stat] = new Part(parts[stat].Pid, $"{parts[stat].Text} ({name})", PartKind.Stat);
@@ -260,7 +255,7 @@ internal sealed partial class BattleLogger
         if (_goldHold is not { } held) return false;
         if (held.CauseSource != causeSource || held.CauseId != causeId) return false;
         if (held.Pid == g.Pid || g.Change == 0 || held.Change != -g.Change) return false;
-        if (DateTime.UtcNow - held.At > GoldPairWindow) return false;
+        if (Now() - held.At > GoldPairWindow) return false;
 
         _goldHold = null;
 

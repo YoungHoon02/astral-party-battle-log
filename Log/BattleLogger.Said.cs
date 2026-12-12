@@ -12,12 +12,20 @@ internal sealed partial class BattleLogger
 
     // 한 행동의 메시지는 수 ms 안에 몰려 온다. 창이 없으면 한참 뒤의 무관한 줄이 머리줄 없이 붙는다.
     private static readonly TimeSpan SaidWindow = TimeSpan.FromSeconds(2);
+    // 원인 없는 메시지는 앞 줄의 결과가 아니다. 사람별 한 줄로 합친 뒤로는 들여쓰면 앞 줄 때문에 생긴 일처럼 읽힌다.
+    // PK는 상대를 가리지 않고, 이벤트 칸은 고르는 동안 시간이 지나도 같은 차례면 발동 줄 아래에 붙인다.
+    private bool IsAlreadySaid(long causeSource, long causeId, long who) =>
+        causeSource != 0 && causeSource == _saidSource
+        && (causeSource == BattleCause || (causeId == _saidId && who == _saidActor))
+        && Now() - _saidAt < SaidWindow
+        || causeSource == EventCause && _triggered == (who, causeId);
+
     private void Said(long source, long id, long actor)
     {
         _saidSource = source;
         _saidId = id;
         _saidActor = actor;
-        _saidAt = DateTime.UtcNow;
+        _saidAt = Now();
     }
 
     // _saidSource로 대신하면 안 된다. 승격된 `스킬 발동` 머리줄도 Said(SkillCause)를 불러
@@ -34,11 +42,11 @@ internal sealed partial class BattleLogger
     private bool AlreadySaidSkill(long skillId) =>
         _activeSkillId == skillId && skillId != 0
         && (_msgActor == 0 || _msgActor == _activeSkillCaster)
-        && DateTime.UtcNow - _activeSkillAt < SkillEchoWindow;
+        && Now() - _activeSkillAt < SkillEchoWindow;
 
     private bool AlreadySaidRelic(long relicId, long pid) =>
         _saidSource == RelicCause && _saidId == relicId && _saidActor == pid
-        && DateTime.UtcNow - _saidAt < SaidWindow;
+        && Now() - _saidAt < SaidWindow;
 
 
     private void ResetSaid()

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -111,7 +110,7 @@ internal sealed partial class BattleLogger
             _saidSkillUse = pid;
             _activeSkillId = skillId;
             _activeSkillCaster = pid;
-            _activeSkillAt = DateTime.UtcNow;
+            _activeSkillAt = Now();
             Said(SkillCause, skillId, pid);
             return;
         }
