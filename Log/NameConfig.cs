@@ -49,8 +49,12 @@ internal static class NameConfig
     private const int ChatMarkList = 3;
     private const int ChatMarkTextField = 2;
 
+    // 버프 아이콘: BuffInfoConfigure.Icon(12). 게임 UIButton_Buff가 이 이름 그대로 Addressables 텍스처를 불러온다.
+    private const string BuffInfo = "Buff";
+    private const int BuffIconField = 12;
+
     // 표 구성이 바뀌면 올린다. 옛 names.tsv는 다음 실행에 다시 만들어진다.
-    public const int Schema = 5;
+    public const int Schema = 6;
 
     // 건물 이름은 STRBuild(BuildInfoConfigure.NameID=2)에서 읽고, 없으면 그 건물을 놓는 카드의 이름을 빌린다
     // (CardInfoConfigure.Params 둘째 값이 건물 id, sint32 zigzag packed). STRBuild는 2026-11-12에야 확인한 표라
@@ -114,6 +118,10 @@ internal static class NameConfig
                 if (texts.TryGetValue(nameId, out string? text))
                     rows.Add((kind, id, Clean(text)));
         }
+
+        if (assets.ContainsKey(BuffInfo))
+            foreach ((long id, string icon) in ParseText(assets[BuffInfo], BuffIconField).OrderBy(kv => kv.Key))
+                rows.Add(("bufficon", id, icon));
 
         foreach ((string kind, string info, int field, string[] values, string fallback) in Enums)
             if (assets.ContainsKey(info))
@@ -340,6 +348,30 @@ internal static class NameConfig
         {
             (long id, long value) = TwoNumbers(item, nameField);
             if (id != 0 && value != 0) map[id] = value;
+        }
+        return map;
+    }
+
+    private static Dictionary<long, string> ParseText(byte[] data, int field)
+    {
+        var map = new Dictionary<long, string>();
+        foreach (ProtoReader item in Items(data))
+        {
+            long id = 0;
+            string text = "";
+            while (item.NextField(out int f, out int w))
+            {
+                if (w == ProtoReader.WireLength)
+                {
+                    if (f == field) { if (!item.TryReadString(out text)) break; }
+                    else if (!item.Skip(w)) break;
+                    continue;
+                }
+                if (!item.TryReadNumber(w, out long v)) break;
+                if (f == 1) id = v;
+            }
+            text = text.Trim();
+            if (id != 0 && text.Length > 0 && !text.Any(char.IsWhiteSpace)) map[id] = text;
         }
         return map;
     }

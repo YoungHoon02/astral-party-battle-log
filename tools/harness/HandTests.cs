@@ -270,8 +270,8 @@ static class HandTests
             return Lines();
         }
         string p1 = Pk(Role(Me, 8, 0, 3, false, 10001, 42), Role(Other, 0, 6, 2, false, 10002));
-        Check("PC1 끝 프레임의 카드를 공격자·방어자 줄에 붙인다",
-              p1 == "[R?] PK 패니 5+3 \"공격(중)\", \"폭탄\" vs 루루 4+2 \"방어(중)\"", p1);
+        Check("PC1 끝 프레임의 카드를 붙인다: 한 장은 이름, 여러 장은 장마다 더한 값",
+              p1 == "[R?] PK 패니 5+3 (카드 +2+2) vs 루루 4+2 \"방어(중)\"", p1);
         string p2 = Pk(Role(Me, 8, 0, 3, false, 10001), Role(Other, 0, 6, 2, false, 10002), end: false);
         Check("PC2 진행 중 프레임은 카드가 실려 와도 내보내지 않는다", p2.Length == 0, p2.Length == 0 ? "(출력 없음)" : p2);
         string p3 = Pk(Role(Me, 8, 0, 3, false, 10001), Role(Other, 0, 6, 2, true, 10002));
@@ -282,7 +282,7 @@ static class HandTests
               p4 == "[R?] PK 패니 5+3 #777777 vs 루루 4+2", p4);
         string p5 = Pk(Role(Me, 8, 0, 3, false, 1, 2, 3, 4, 5, 6, 7, 8), Role(Other, 0, 6, 2, false));
         Check("PC5 결과 창 칸 수(7)를 넘는 카드는 게임처럼 적지 않는다",
-              p5 == "[R?] PK 패니 5+3 #1, #2, #3, #4, #5, #6, #7 vs 루루 4+2", p5);
+              p5 == "[R?] PK 패니 5+3 (카드 +2+2+2+2+2+2+2) vs 루루 4+2", p5);
 
         Console.WriteLine();
         Console.WriteLine("=== 감사 grep (CONTRIBUTING) ===");

@@ -16,6 +16,9 @@ internal static class Op
     public const int UpdateHeroAttr = 1040;
     public const int GameRoundChange = 1117;
     public const int MoveAgain = 5044;
+    // 이벤트 칸을 밟아 이벤트 카드가 발동했다. {1: PlayerId, 2: EventId(Event 표), 3: TargetIds packed sfixed64}.
+    // 게임은 이 메시지로 이벤트 창을 띄운다(LandLogic.OnTriggerEventS2C → LandEventWindow.RefreshEventData).
+    public const int TriggerEvent = 5054;
     // 걷기. 칸 번호 목록만 있다. 허용목록에 넣지 않고 칸 수만 센다(BattleLogger.DecodeMove).
     public const int Move = 5028;
 
@@ -70,6 +73,7 @@ internal static class Op
         SelectRelic,
         ThrowDice,
         MoveAgain,
+        TriggerEvent,
         LandBuffs,
         HeroSkillMoveEffect,
         ChatMapMarkers,
@@ -102,6 +106,7 @@ internal static class Op
         SelectRelic => "SelectRelic",
         ThrowDice => "ThrowDice",
         MoveAgain => "MoveAgain",
+        TriggerEvent => "TriggerEvent",
         LandBuffs => "LandBuffs",
         ChatMapMarkers => "ChatMapMarkers",
         RoomShortChat => "RoomShortChat",

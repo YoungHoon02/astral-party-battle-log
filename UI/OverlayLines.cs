@@ -14,7 +14,7 @@ internal static class OverlayLines
         @"^((?:<color=#[0-9A-Fa-f]{6}>[^<]*</color>)(?:·<color=#[0-9A-Fa-f]{6}>[^<]*</color>)*) (.+)$",
         RegexOptions.Compiled);
     private static readonly Regex HandTail = new(@"^(\S.*?) 카드 -\d+ (\(손패 \d+\))$", RegexOptions.Compiled);
-    private static readonly Regex OwnAction = new(@"^(?:▶ )?(\S.*?) (?:효과카드|건물카드|스킬 사용|카드 제출)(?: .*)?$",
+    private static readonly Regex OwnAction = new(@"^(?:▶ )?(\S.*?) (?:효과카드|건물카드|스킬 사용)(?: .*)?$",
                                                   RegexOptions.Compiled);
 
     public static void Append(List<string> lines, string line)

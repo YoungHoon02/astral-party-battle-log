@@ -10,7 +10,7 @@ using BepInEx.Logging;
 static class FormatTests
 {
     const long Me = 6001, Other = 6002;
-    const int Copy = 7001, Countdown = 7002, Chip = 9001, Steal = 501, Taunt = 502;
+    const int Copy = 7001, Countdown = 7002, Chip = 9001, Steal = 501, Taunt = 502, Swap = 3101;
 
     static int _fail;
 
@@ -71,20 +71,24 @@ static class FormatTests
         string namesPath = Path.Combine(dir, "names-format.tsv");
         File.WriteAllText(namesPath, "character\t1001\t패니\ncharacter\t1002\t루루\n"
             + $"buff\t{Copy}\t카피 닌자\nbuff\t{Countdown}\t마지막 카운트다운\n"
+            + $"bufficon\t{Copy}\tUT_Buff_Copy\nbufficon\t{Countdown}\tUT_Buff_Countdown\n"
             + $"relic\t{Chip}\t숫돌\nskill\t{Steal}\t훔치기\nskill\t{Taunt}\t얕보지 마!\n"
+            + $"event\t{Swap}\t장점 교환\n"
             + "land\t3\t체크 포인트\nland\t4\t재앙\n", new System.Text.UTF8Encoding(false));
         var names = NameTable.Load(namesPath, _ => { });
         var log = new ManualLogSource("format");
 
         var got = new List<string>();
+        var raw = new List<string>();
         var lg = new BattleLogger(log, null, false, new HashSet<int>(), false, true, names);
-        lg.Mirror = (s, k, g, u, _) => got.Add(Palette.Strip(s).Trim());
+        lg.Mirror = (s, k, g, u, _) => { got.Add(Palette.Strip(s).Trim()); raw.Add(s); };
         lg.OnFrame(new FrameHeader(Op.StartGame, 0, 0, 0), Frame.Msg(1, Frame.Cat(Frame.Fix64(1, 990),
             Player(Me, 0, 1001), Player(Other, 1, 1002), Land(0, 3), Land(5, 4))));
 
         string Attr(params byte[][] parts)
         {
             got.Clear();
+            raw.Clear();
             lg.OnFrame(new FrameHeader(Op.UpdateHeroAttr, 0, 0, 0), Frame.Cat(parts));
             return string.Join(" / ", got);
         }
@@ -92,6 +96,9 @@ static class FormatTests
         Console.WriteLine("=== 줄 형식 ===");
         string f1 = Attr(Frame.Fix64(1, Me), BuffOp(Me, Buff(81, Copy, 2, 1), 1));
         Check("FM1 버프를 받으면 스택과 남은 턴을 게임 아이콘 숫자대로", f1 == "[R?] 패니 +버프 \"카피 닌자\" 스택 1 2턴", f1);
+        string copyIcon = Palette.TextureIcon("UT_Buff_Copy", "버프 \"카피 닌자\"");
+        Check("FM1b 창에는 버프 이름 자리에 게임 버프 아이콘 자리표", raw.Count == 1 && raw[0].Contains("+" + copyIcon + " 스택 1"),
+              raw.Count == 1 ? raw[0] : $"{raw.Count}줄");
 
         string f2 = Attr(Frame.Fix64(1, Me), BuffOp(Me, Buff(81, Copy, 2, 2), 3));
         Check("FM2 버프 갱신은 바뀐 스택을 화살표로", f2 == "[R?] 패니 버프 \"카피 닌자\" 스택 1→2 2턴", f2);
@@ -102,6 +109,9 @@ static class FormatTests
         Attr(Frame.Fix64(1, Me), BuffOp(Me, Buff(82, Countdown, 0, 0), 1));
         string f4 = Attr(Frame.Fix64(1, Me), Stat(Me, 4, 4), BuffOp(Me, Buff(82, Countdown, 0, 0), 3));
         Check("FM4 값이 그대로인 갱신은 능력치 변화의 원인으로 붙인다", f4 == "[R?] 패니 ATK 4 (\"마지막 카운트다운\")", f4);
+        Check("FM4b 원인으로 붙인 버프도 아이콘은 남기고 \"버프\" 글자만 뗀다",
+              raw.Count == 1 && raw[0].Contains("(" + Palette.TextureIcon("UT_Buff_Countdown", "\"마지막 카운트다운\"") + ")"),
+              raw.Count == 1 ? raw[0] : $"{raw.Count}줄");
 
         string f5 = Attr(Frame.Fix64(1, Me), BuffList(Me, (81, Buff(81, Copy, 1, 3)), (82, Buff(82, Countdown, 0, 0))));
         Check("FM5 전체 목록에서는 스택이 바뀐 버프만", f5 == "[R?] 패니 버프 \"카피 닌자\" 스택 2→3 1턴", f5);
@@ -113,8 +123,29 @@ static class FormatTests
         string f6 = Attr(Frame.Fix64(1, Me), BuffOp(Me, Buff(83, 9900, 0, 2, 6, Chip), 3));
         Check("FM7 칩 버프는 스택이 바뀔 때만", f6 == "[R?] 패니 칩 \"숫돌\" 스택 1→2", f6);
 
+        got.Clear();
+        lg.OnFrame(new FrameHeader(Op.ActionStartNotify, 0, 0, 0), Frame.Fix64(1, Me));
+        got.Clear();
+        lg.OnFrame(new FrameHeader(Op.TriggerEvent, 0, 0, 0), Frame.Cat(Frame.Fix64(1, Me), Frame.Fix32(2, Swap),
+            Frame.Msg(3, Frame.Cat(BitConverter.GetBytes(Me), BitConverter.GetBytes(Other)))));
+        string ev1 = string.Join(" / ", got);
+        Check("FM7c 이벤트 칸 발동은 이벤트 이름을 줄 앞에", ev1 == "[R?] 패니 이벤트 \"장점 교환\" → 루루", ev1);
+        System.Threading.Thread.Sleep(2100);
+        string ev2 = Attr(Frame.Fix64(1, Me), Cause(3, Swap), Hp(Other, 8, 4), Hp(Me, 4, 8));
+        Check("FM7d 이벤트 결과는 늦게 와도 발동 줄 아래에 이벤트 이름 없이", !ev2.Contains("이벤트") && ev2.Contains("루루 HP 4/10 -4"), ev2);
+
+        var advanced = new List<LineKind>();
+        lg.MirrorAdvance = (k, g, u) => advanced.Add(k);
+        got.Clear();
+        lg.OnFrame(new FrameHeader(Op.BattleUseCard, 0, 0, 0), Frame.Cat(Frame.Fix64(1, Me), Frame.Fix32(2, 77)));
+        lg.MirrorAdvance = null;
+        Check("FM7b PK에 카드를 내면 \"카드 제출\" 줄 없이 창 진행만", got.Count == 0 && advanced.SequenceEqual(new[] { LineKind.Submit }),
+              got.Count == 0 ? string.Join(",", advanced) : string.Join(" / ", got));
+
         string f7 = Attr(Frame.Fix64(1, Me), Cause(7, 81), Hp(Me, 8, 9));
         Check("FM8 버프 원인은 버프 고유 번호로 이름을 찾는다", f7 == "[R?] 패니 HP 9/10 +1 (버프 \"카피 닌자\")", f7);
+        Check("FM8b 원인 자리의 버프도 아이콘", raw.Count == 1 && raw[0].Contains("(" + copyIcon + ")"),
+              raw.Count == 1 ? raw[0] : $"{raw.Count}줄");
 
         string f8 = Attr(Frame.Fix64(1, Me), Cause(9, 0), Hp(Me, 8, 10));
         Check("FM9 0번 칸도 칸 이름으로", f8 == "[R?] 패니 HP 10/10 +2 (땅 \"체크 포인트\")", f8);
@@ -197,8 +228,8 @@ static class FormatTests
         Check("OV2 다른 사람 줄은 합치지 않는다", o2 == "▶ 미미 / 코마치 주사위 3", o2);
         string o3 = Overlay($"[R1] ▶ {Name("미미")} [기절]", dice);
         Check("OV3 꼬리표가 붙은 차례는 따로", o3 == "▶ 미미 [기절] / 미미 주사위 10", o3);
-        string o4 = Overlay($"[R1] {Name("코마치", "94FF46")} 카드 제출", $"[R1] {Name("코마치", "94FF46")} {Palette.Icon("card", "카드 ")}-1 (손패 2)");
-        Check("OV4 카드 제출 뒤 제 손패 줄은 끝에 붙인다", o4 == "코마치 카드 제출 (손패 2)", o4);
+        string o4 = Overlay($"[R1] {Name("코마치", "94FF46")} 주사위 3", $"[R1] {Name("코마치", "94FF46")} {Palette.Icon("card", "카드 ")}-1 (손패 2)");
+        Check("OV4 PK에 낸 카드의 손패 줄은 따로 남는다(앞 줄에 붙이지 않는다)", o4 == "코마치 주사위 3 / 코마치 카드 -1 (손패 2)", o4);
         string o5 = Overlay($"[R1] {Name("코마치", "94FF46")} 효과카드 \"폭탄\" → {Name("루루", "4386F4")}",
                             $"    {Name("코마치", "94FF46")} {Palette.Icon("card", "카드 ")}-1 (손패 3)", $"    {Name("루루", "4386F4")} HP 3/8 -5");
         Check("OV5 효과카드 뒤 제 손패 들여쓴 줄도", o5 == "코마치 효과카드 \"폭탄\" → 루루 (손패 3) /     루루 HP 3/8 -5", o5);
@@ -221,14 +252,14 @@ static class FormatTests
         else
         {
             var common = AstralPartyBattleLog.UI.FguiPackage.Read(File.ReadAllBytes(Path.Combine(fuiDir, "Common_fui.bytes")),
-                new HashSet<string> { "血", "攻", "移动", "卡", "星币" });
+                new HashSet<string> { "血", "攻", "反击", "移动", "卡", "星币" });
             var fight = AstralPartyBattleLog.UI.FguiPackage.Read(File.ReadAllBytes(Path.Combine(fuiDir, "Fight_fui.bytes")),
                 new HashSet<string> { "防御图标" });
             string Rect(Dictionary<string, AstralPartyBattleLog.UI.FguiPackage.Sprite> d, string n) =>
                 d.TryGetValue(n, out var sp) ? $"{n}={sp.AtlasFile}:{sp.X},{sp.Y},{sp.W},{sp.H}" : $"{n}=없음";
-            string f = string.Join(" ", new[] { Rect(common, "血"), Rect(common, "攻"), Rect(common, "星币"), Rect(fight, "防御图标") });
+            string f = string.Join(" ", new[] { Rect(common, "血"), Rect(common, "攻"), Rect(common, "反击"), Rect(common, "星币"), Rect(fight, "防御图标") });
             Check("OV9 게임 UI 설명 파일에서 아이콘 위치를 읽는다(파이썬 해석과 같은 값)",
-                  f == "血=atlas0.png:379,1316,125,111 攻=atlas0.png:497,1699,122,122 星币=atlas0.png:1174,1746,118,120 防御图标=atlas0.png:1341,1424,82,103", f);
+                  f == "血=atlas0.png:379,1316,125,111 攻=atlas0.png:497,1699,122,122 反击=atlas0.png:621,1699,116,122 星币=atlas0.png:1174,1746,118,120 防御图标=atlas0.png:1341,1424,82,103", f);
         }
 
         Console.WriteLine();

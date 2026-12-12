@@ -16,6 +16,9 @@ internal static class IconRows
         public readonly List<RawImage> Images = new();
     }
 
+    private const float WideAspect = 1.6f;
+    private const float WideHeight = 0.8f;
+
     private static readonly List<Row> Rows = new();
     private static Text? _template;
 
@@ -74,15 +77,18 @@ internal static class IconRows
             {
                 RawImage image = images < row.Images.Count ? row.Images[images] : AddImage(row);
                 images++;
-                float w = aspect >= 1f ? size : size * aspect;
-                float h = aspect >= 1f ? size / aspect : size;
+                // 가로로 긴 글씨 그림(FIGHT!)은 정사각형 칸에 넣으면 알아볼 수 없을 만큼 작아져 높이를 맞추고 폭을 늘린다.
+                bool wide = aspect > WideAspect;
+                float w = wide ? size * WideHeight * aspect : aspect >= 1f ? size : size * aspect;
+                float h = wide ? size * WideHeight : aspect >= 1f ? size / aspect : size;
+                float box = wide ? w : size;
                 image.texture = texture;
                 image.uvRect = uv;
                 var rect = image.transform.TryCast<RectTransform>()!;
                 rect.sizeDelta = new Vector2(w, h);
-                rect.anchoredPosition = new Vector2(x + (size - w) / 2f, -(firstLine - h) / 2f);
+                rect.anchoredPosition = new Vector2(x + (box - w) / 2f, -(firstLine - h) / 2f);
                 image.gameObject.SetActive(true);
-                x += size + 1f;
+                x += box + 1f;
                 continue;
             }
             string text = isIcon ? word : value;

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using AstralPartyBattleLog.Net;
 using AstralPartyBattleLog.Proto;
 using BepInEx.Logging;
@@ -81,6 +82,8 @@ internal sealed class BattleLogger
 
     // 한 PK에 여러 장 낼 수 있으므로(RoundStartS2C.useCardMaxNum) 같은 uid 반복만 막는다.
     private readonly HashSet<(long Pid, long CardUid)> _cardSubmits = new();
+    // 이 차례에 발동한 이벤트 칸. 결과가 몇 초 뒤에 와도 발동 줄 아래에 머리줄 없이 붙인다.
+    private (long Pid, long EventId) _triggered;
     private bool _causeNamesRelic;
 
     private long _saidSource = -1;
@@ -341,6 +344,7 @@ internal sealed class BattleLogger
             case Op.LandBuffs: DecodeLandBuffs(body); break;
             case Op.ThrowDice: DecodeThrowDice(body); break;
             case Op.MoveAgain: DecodeMoveAgain(body); break;
+            case Op.TriggerEvent: DecodeTriggerEvent(body); break;
             case Op.RoomShortChat: if (LogChat) DecodeShortChat(body); break;
             case Op.ChatMapMarkers: if (LogChat) DecodeMapMarker(body); break;
         }
@@ -475,6 +479,7 @@ internal sealed class BattleLogger
         _turnOwner = 0;
         _saidSkillUse = 0;
         _cardSubmits.Clear();
+        _triggered = default;
         NewPage();
     }
 
@@ -507,6 +512,7 @@ internal sealed class BattleLogger
         Said(-1, 0, 0);
         _saidSkillUse = 0;
         _cardSubmits.Clear();
+        _triggered = default;
         var note = new StringBuilder();
         if (die != 0) note.Append(" [기절]");
         if (hospital != 0) note.Append(" [회복]");
@@ -620,6 +626,37 @@ internal sealed class BattleLogger
         w.Cause = "";
     }
 
+    // 이벤트 이름을 줄 맨 앞에 먼저 적는다. 결과 줄 끝의 (이벤트 "…")는 창 폭을 넘으면 잘려 보이지 않았다.
+    // 뒤따르는 1040(원인 이벤트)은 Said로 머리줄 없이 이 줄 아래에 붙는다.
+    private void DecodeTriggerEvent(byte[] body)
+    {
+        long pid = 0, eventId = 0;
+        var targets = new List<long>();
+        var r = new ProtoReader(body, 0, body.Length);
+        while (r.NextField(out int field, out int wire))
+        {
+            if (field == 3 && wire == ProtoReader.WireLength)
+            {
+                if (!r.TryReadMessage(out var packed)) break;
+                while (packed.HasMore && packed.TryReadFixed64(out long t))
+                    if (t != 0 && !targets.Contains(t)) targets.Add(t);
+                continue;
+            }
+            if (!IsNumber(wire)) { if (!r.Skip(wire)) break; continue; }
+            if (!r.TryReadNumber(wire, out long v)) break;
+            if (field == 1) pid = v;
+            else if (field == 2) eventId = v;
+        }
+        if (pid == 0 || eventId <= 0) return;
+
+        string name = _names.Lookup("event", eventId) is { } n ? Palette.Event($"\"{n}\"") : $"#{eventId}";
+        targets.Remove(pid);
+        string to = targets.Count > 0 ? " → " + string.Join(", ", targets.Select(_roster.Name)) : "";
+        Emit($"{RoundTag} {_roster.Name(pid)} 이벤트 {name}{to}");
+        Said(EventCause, eventId, pid);
+        _triggered = (pid, eventId);
+    }
+
     // 공개 전에는 cardId가 0으로 오므로 0 이하는 버린다.
     private void DecodeBattleUseCard(byte[] body)
     {
@@ -645,11 +682,8 @@ internal sealed class BattleLogger
             else AdvanceOverlay(_kind);
             return;
         }
-        if (cardId > 0 && _cardSubmits.Add((pid, cardId)))
-        {
-            if (_logCards) Emit($"{RoundTag} {_roster.Name(pid)} 카드 제출");
-            else AdvanceOverlay(_kind);
-        }
+        // 낸 사실은 뒤따르는 손패 줄(카드 -1 (손패 3))이 알린다. "카드 제출" 줄은 같은 일을 두 줄로 적어 뺐다(사용자 요청).
+        if (cardId > 0 && _cardSubmits.Add((pid, cardId))) AdvanceOverlay(_kind);
     }
 
     private void DecodeUseEffectCard(byte[] body)
@@ -920,7 +954,7 @@ internal sealed class BattleLogger
         }
 
         var tags = new StringBuilder();
-        if (fightBack != 0) tags.Append(" 반격");
+        if (fightBack != 0) tags.Append(' ').Append(Palette.Icon("counter", "반격"));
         _detail = fightBack != 0 ? 1 : 0;
         if (isPursuit != 0) tags.Append(" 추격");
         if (skillPlayer != 0) tags.Append($" [스킬 {_roster.Name(skillPlayer)}]");
@@ -928,7 +962,7 @@ internal sealed class BattleLogger
         // 방어자가 회피를 고르면 게임은 회피가 성공했을 때 공격자 카드를 그리지 않는다(BattleShowDirector.DodgePoint_Show).
         // 성공 여부는 이 프레임에 없어서 공격자 카드를 뺀다.
         string attackerCards = defender.Dodge != 0 ? "" : PkCards(attacker);
-        Emit($"{RoundTag} PK{tags} {attacker.Format(_roster, _names, attacking: true)}{attackerCards}"
+        Emit($"{RoundTag} {Palette.Icon("pk", "PK")}{tags} {attacker.Format(_roster, _names, attacking: true)}{attackerCards}"
              + $" vs {defender.Format(_roster, _names, attacking: false)}{PkCards(defender)}");
         Said(BattleCause, 0, attacker.PlayerId);
         _battleGroup = _group;
@@ -937,16 +971,25 @@ internal sealed class BattleLogger
     // 결과 창의 카드 칸 수(FightWindow.RefreshCardList). 여덟째부터는 게임도 그리지 않는다.
     private const int PkCardSlots = 7;
 
-    private string PkCards(Role role) =>
-        role.Cards is { Count: > 0 } cards ? $" {CardNames(cards.Take(PkCardSlots).ToList())}" : "";
+    // 한 장은 이름을, 여러 장은 이름 대신 장마다 더한 값을 적는다. 이름을 늘어놓으면 창 폭을 넘어 잘린다.
+    // 게임 PK 화면도 능력치 뒤에 카드마다 +N을 쌓아 보여 준다(BattleShowDirector.GetPointInfos).
+    // 그 값은 앞 능력치에 이미 들어 있다.
+    private string PkCards(Role role)
+    {
+        if (role.Cards is not { Count: > 0 } cards) return "";
+        var shown = cards.Take(PkCardSlots).ToList();
+        if (shown.Count == 1) return $" {CardNames(shown.Select(c => c.Id).ToList())}";
+        string bonuses = string.Concat(shown.Select(c => c.Bonus < 0 ? $"{c.Bonus}" : $"+{c.Bonus}"));
+        return $" ({Palette.Icon("card", "카드 ")}{bonuses})";
+    }
 
     private readonly struct Role
     {
         public readonly long PlayerId, Atk, Def, Point, Dodge, HeroId, ChainAttacker, ChainDamage;
-        public readonly List<long>? Cards;
+        public readonly List<(long Id, long Bonus)>? Cards;
 
         public Role(long playerId, long atk, long def, long point, long dodge,
-                    long heroId, long chainAttacker, long chainDamage, List<long>? cards)
+                    long heroId, long chainAttacker, long chainDamage, List<(long Id, long Bonus)>? cards)
         {
             PlayerId = playerId; Atk = atk; Def = def; Point = point; Dodge = dodge;
             HeroId = heroId; ChainAttacker = chainAttacker; ChainDamage = chainDamage; Cards = cards;
@@ -975,7 +1018,7 @@ internal sealed class BattleLogger
     private static Role DecodeRole(ProtoReader r, bool withCards)
     {
         long pid = 0, atk = 0, def = 0, point = 0, dodge = 0, heroId = 0, chain = 0, chainDmg = 0;
-        List<long>? cards = null;
+        List<(long Id, long Bonus)>? cards = null;
         while (r.NextField(out int field, out int wire))
         {
             // 필드 23 = repeated cardCombat {1: CardId, 2: CardBonus}. 필드 5(useCards)와 달리 uid가 아니라 설정 id다.
@@ -983,7 +1026,7 @@ internal sealed class BattleLogger
             {
                 if (!r.TryReadMessage(out var combat)) break;
                 long cardId = ReadNumberField(combat, 1);
-                if (cardId > 0) (cards ??= new List<long>()).Add(cardId);
+                if (cardId > 0) (cards ??= new()).Add((cardId, ReadNumberField(combat, 2)));
                 continue;
             }
             if (!IsNumber(wire)) { if (!r.Skip(wire)) break; continue; }
@@ -1060,7 +1103,8 @@ internal sealed class BattleLogger
         // 원인 없는 메시지는 앞 줄의 결과가 아니다. 사람별 한 줄로 합친 뒤로는 들여쓰면 앞 줄 때문에 생긴 일처럼 읽힌다.
         bool alreadySaid = causeSource != 0 && causeSource == _saidSource
                            && (causeSource == BattleCause || (causeId == _saidId && who == _saidActor))
-                           && DateTime.UtcNow - _saidAt < SaidWindow;
+                           && DateTime.UtcNow - _saidAt < SaidWindow
+                           || causeSource == EventCause && _triggered == (who, causeId);
 
         string? promoted = null;
         if (_causeSkillLine is { } skillLine)
@@ -1172,8 +1216,8 @@ internal sealed class BattleLogger
             else if (parts[i].Kind == PartKind.Stat) stat = i;
         }
         if (stat < 0 || bareCount != 1) return parts;
-        string name = parts[bare].Text.Substring(BuffWord.Length).Trim();
-        if (name.Length == 0) return parts;
+        string name = WithoutBuffWord(parts[bare].Text);
+        if (Palette.Words(name).Trim().Length == 0) return parts;
 
         var merged = new List<Part>(parts);
         merged[stat] = new Part(parts[stat].Pid, $"{parts[stat].Text} ({name})", PartKind.Stat);
@@ -1201,8 +1245,9 @@ internal sealed class BattleLogger
 
         string body = Join(parts);
         // 원인 버프와 같은 버프가 결과에 나오면 원인을 다시 적지 않는다.
-        if (cause.StartsWith(BuffCauseLabel + " \"", StringComparison.Ordinal)
-            && Palette.Strip(body).Contains(cause.Substring(BuffCauseLabel.Length + 1)))
+        string plainCause = Palette.Strip(cause);
+        if (plainCause.StartsWith(BuffCauseLabel + " \"", StringComparison.Ordinal)
+            && Palette.Strip(body).Contains(plainCause.Substring(BuffCauseLabel.Length + 1)))
             cause = "";
         if (cause.Length == 0) return other ? $"{_roster.Name(who)} → {name} {body}" : $"{name} {body}";
         if (other) return $"{_roster.Name(who)} {cause} → {name} {body}";
@@ -1395,6 +1440,7 @@ internal sealed class BattleLogger
     private const long SkillCause = 1;
     private const long CardCause = 2;
     private const long HeroBuffCause = 7;
+    private const long EventCause = 3;
     private const long ShopBuyCause = 14;
     private const string BuffCauseLabel = "버프";
     private const long RelicCause = 17;
@@ -1417,7 +1463,7 @@ internal sealed class BattleLogger
 
         // 버프 원인의 id는 설정 id가 아니라 그 버프의 고유 번호다(게임 RegisterBoardManager도 GetBuffById로 찾는다).
         if (s == HeroBuffCause)
-            return (_buffs.TryGetValue(id, out var owned) ? $"{label}{DescribeBuff(owned.Info)}" : label, s, id);
+            return (_buffs.TryGetValue(id, out var owned) ? BuffLabel(owned.Info) : label, s, id);
 
         // land의 id는 LandType이 아니라 맵 칸 번호다.
         if (table == "land") return ($"{label} {LandText(id)}", s, id);
@@ -1788,11 +1834,28 @@ internal sealed class BattleLogger
             return part;
         }
 
-        string name = DescribeBuff(b);
-        if (kind == BuffEvent.Gain) return new Part(pid, $"+{BuffWord}{name}{Counters(null, b)}", PartKind.Buff);
-        if (kind == BuffEvent.Lose) return new Part(pid, $"-{BuffWord}{name}", PartKind.Buff);
+        string label = BuffLabel(b);
+        if (kind == BuffEvent.Gain) return new Part(pid, $"+{label}{Counters(null, b)}", PartKind.Buff);
+        if (kind == BuffEvent.Lose) return new Part(pid, $"-{label}", PartKind.Buff);
         string changed = Counters(prev, b);
-        return new Part(pid, $"{BuffWord}{name}{changed}", changed.Length > 0 ? PartKind.Buff : PartKind.BuffBare);
+        return new Part(pid, $"{label}{changed}", changed.Length > 0 ? PartKind.Buff : PartKind.BuffBare);
+    }
+
+    // 창에서는 게임 버프 아이콘 하나가 `버프 "이름"`을 대신한다. 파일에는 글자가 그대로 남는다.
+    private string BuffLabel(BuffInfo b)
+    {
+        string text = BuffWord + DescribeBuff(b);
+        return _names.Lookup("bufficon", b.Id) is { } icon ? Palette.TextureIcon(icon, text) : text;
+    }
+
+    // `버프 "이름"`에서 앞 단어를 뗀다. 아이콘 자리표면 그림은 두고 글자에서만 뗀다.
+    private static string WithoutBuffWord(string label)
+    {
+        Match m = Palette.NextIcon(label, 0);
+        if (m.Success && m.Index == 0)
+            return Palette.Icon(m.Groups[1].Value, m.Groups[2].Value.Substring(BuffWord.Length).Trim())
+                   + label.Substring(m.Length);
+        return label.Substring(BuffWord.Length).Trim();
     }
 
     // 게임 버프 아이콘의 두 숫자다(UIButton_Buff): 쌓인 수 Progress와 남은 턴 KeepRound. 0이면 게임도 숨긴다.
@@ -2025,6 +2088,7 @@ internal sealed class BattleLogger
         _walk = null;
         _saidSkillUse = 0;
         _cardSubmits.Clear();
+        _triggered = default;
         _skillFired.Clear();
         _causeSkillLine = null;
         _causeSkillPart = null;
@@ -2072,6 +2136,7 @@ internal sealed class BattleLogger
         Op.ActionStartNotify => LineKind.Turn,
         Op.ThrowDice => LineKind.Dice,
         Op.MoveAgain => LineKind.Move,
+        Op.TriggerEvent => LineKind.Land,
         Op.Battle => LineKind.Attack,
         Op.BattleUseCard => LineKind.Submit,
         Op.UseEffectCard => LineKind.Card,

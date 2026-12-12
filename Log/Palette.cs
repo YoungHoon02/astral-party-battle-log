@@ -33,6 +33,11 @@ internal static class Palette
 
     public static string Icon(string key, string word) => $"{IconOpen}{key}{IconMid}{word}{IconClose}";
 
+    // 아틀라스의 한 칸이 아니라 게임 에셋 이름 그대로 불러오는 텍스처(버프 아이콘 UT_Buff_… 등)다.
+    public const string TexturePrefix = "tex:";
+
+    public static string TextureIcon(string asset, string word) => Icon(TexturePrefix + asset, word);
+
     public static string Words(string line) =>
         line.IndexOf(IconOpen) < 0 ? line : IconPattern.Replace(line, "$2");
 
