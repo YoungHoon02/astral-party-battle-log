@@ -49,12 +49,15 @@ internal static class NameConfig
     private const int ChatMarkList = 3;
     private const int ChatMarkTextField = 2;
 
-    // 버프 아이콘: BuffInfoConfigure.Icon(12). 게임 UIButton_Buff가 이 이름 그대로 Addressables 텍스처를 불러온다.
-    private const string BuffInfo = "Buff";
-    private const int BuffIconField = 12;
+    // 낱장 아이콘 이름. 게임은 이 이름 그대로 Addressables 텍스처를 불러온다(UIButton_Buff, RelicWindow의 loader.url).
+    private static readonly (string Kind, string Info, int Field)[] Icons =
+    {
+        ("bufficon", "Buff", 12),     // BuffInfoConfigure.Icon
+        ("relicicon", "Relic", 6),    // RelicInfoConfigure.Icon
+    };
 
     // 표 구성이 바뀌면 올린다. 옛 names.tsv는 다음 실행에 다시 만들어진다.
-    public const int Schema = 6;
+    public const int Schema = 7;
 
     // 건물 이름은 STRBuild(BuildInfoConfigure.NameID=2)에서 읽고, 없으면 그 건물을 놓는 카드의 이름을 빌린다
     // (CardInfoConfigure.Params 둘째 값이 건물 id, sint32 zigzag packed). STRBuild는 2026-11-12에야 확인한 표라
@@ -119,9 +122,10 @@ internal static class NameConfig
                     rows.Add((kind, id, Clean(text)));
         }
 
-        if (assets.ContainsKey(BuffInfo))
-            foreach ((long id, string icon) in ParseText(assets[BuffInfo], BuffIconField).OrderBy(kv => kv.Key))
-                rows.Add(("bufficon", id, icon));
+        foreach ((string kind, string info, int field) in Icons)
+            if (assets.ContainsKey(info))
+            foreach ((long id, string icon) in ParseText(assets[info], field).OrderBy(kv => kv.Key))
+                rows.Add((kind, id, icon));
 
         foreach ((string kind, string info, int field, string[] values, string fallback) in Enums)
             if (assets.ContainsKey(info))

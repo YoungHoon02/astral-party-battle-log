@@ -22,8 +22,8 @@ internal static class IconAtlas
         ("counter", "Common", "反击"),
         // 전투 HUD의 방패는 검은 칸이 어두운 창에 묻혀 PK 화면의 밝은 방패를 쓴다.
         ("def", "Fight", "防御图标"),
-        // PK 연출의 FIGHT! 글씨. 교차한 칼(攻击图标)은 글자 크기로 줄이면 ✗로 읽혀 쓰지 않는다.
-        ("pk", "Fight", "文字1"),
+        // PK 결과 화면의 교차한 칼. FIGHT! 글씨 그림은 글자 높이로 줄이면 글씨가 깨졌다(2026-12-12 실게임).
+        ("pk", "Fight", "攻击图标"),
         ("move", "Common", "移动"),
         ("card", "Common", "卡"),
         ("coin", "Common", "星币"),

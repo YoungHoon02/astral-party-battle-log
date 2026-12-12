@@ -71,7 +71,7 @@ static class FormatTests
         string namesPath = Path.Combine(dir, "names-format.tsv");
         File.WriteAllText(namesPath, "character\t1001\t패니\ncharacter\t1002\t루루\n"
             + $"buff\t{Copy}\t카피 닌자\nbuff\t{Countdown}\t마지막 카운트다운\n"
-            + $"bufficon\t{Copy}\tUT_Buff_Copy\nbufficon\t{Countdown}\tUT_Buff_Countdown\n"
+            + $"bufficon\t{Copy}\tUT_Buff_Copy\nbufficon\t{Countdown}\tUT_Buff_Countdown\nrelicicon\t{Chip}\tUT_Relic_Chip\n"
             + $"relic\t{Chip}\t숫돌\nskill\t{Steal}\t훔치기\nskill\t{Taunt}\t얕보지 마!\n"
             + $"event\t{Swap}\t장점 교환\n"
             + "land\t3\t체크 포인트\nland\t4\t재앙\n", new System.Text.UTF8Encoding(false));
@@ -122,6 +122,8 @@ static class FormatTests
         Attr(Frame.Fix64(1, Me), BuffOp(Me, Buff(83, 9900, 0, 1, 6, Chip), 1));
         string f6 = Attr(Frame.Fix64(1, Me), BuffOp(Me, Buff(83, 9900, 0, 2, 6, Chip), 3));
         Check("FM7 칩 버프는 스택이 바뀔 때만", f6 == "[R?] 패니 칩 \"숫돌\" 스택 1→2", f6);
+        Check("FM7e 창에서는 칩 이름 앞에 게임 칩 아이콘", raw.Count == 1 && raw[0].Contains(Palette.TextureIcon("UT_Relic_Chip", "")),
+              raw.Count == 1 ? raw[0] : $"{raw.Count}줄");
 
         got.Clear();
         lg.OnFrame(new FrameHeader(Op.ActionStartNotify, 0, 0, 0), Frame.Fix64(1, Me));

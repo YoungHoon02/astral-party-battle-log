@@ -1,5 +1,5 @@
+using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 using AstralPartyBattleLog.Proto;
 
@@ -15,7 +15,7 @@ internal sealed partial class BattleLogger
         if (!outer.TryReadMessage(out var b)) return;
 
         ProtoReader atk = default, def = default;
-        long battleId = 0, isEnd = 0, isPursuit = 0, fightBack = 0, skillPlayer = 0;
+        long battleId = 0, isEnd = 0, isPursuit = 0, fightBack = 0;
 
         while (b.NextField(out int field, out int wire))
         {
@@ -34,7 +34,6 @@ internal sealed partial class BattleLogger
                     case 5: isEnd = v; break;
                     case 7: isPursuit = v; break;
                     case 8: fightBack = v; break;
-                    case 9: skillPlayer = v; break;
                 }
             }
             else if (!b.Skip(wire)) return;
@@ -60,7 +59,6 @@ internal sealed partial class BattleLogger
         if (fightBack != 0) tags.Append(' ').Append(Palette.Icon("counter", "반격"));
         _detail = fightBack != 0 ? 1 : 0;
         if (isPursuit != 0) tags.Append(" 추격");
-        if (skillPlayer != 0) tags.Append($" [스킬 {_roster.Name(skillPlayer)}]");
 
         // 방어자가 회피를 고르면 게임은 회피가 성공했을 때 공격자 카드를 그리지 않는다(BattleShowDirector.DodgePoint_Show).
         // 성공 여부는 이 프레임에 없어서 공격자 카드를 뺀다.
@@ -74,27 +72,22 @@ internal sealed partial class BattleLogger
     // 결과 창의 카드 칸 수(FightWindow.RefreshCardList). 여덟째부터는 게임도 그리지 않는다.
     private const int PkCardSlots = 7;
 
-    // 한 장은 이름을, 여러 장은 이름 대신 장마다 더한 값을 적는다. 이름을 늘어놓으면 창 폭을 넘어 잘린다.
-    // 게임 PK 화면도 능력치 뒤에 카드마다 +N을 쌓아 보여 준다(BattleShowDirector.GetPointInfos).
-    // 그 값은 앞 능력치에 이미 들어 있다.
-    private string PkCards(Role role)
-    {
-        if (role.Cards is not { Count: > 0 } cards) return "";
-        var shown = cards.Take(PkCardSlots).ToList();
-        if (shown.Count == 1) return $" {CardNames(shown.Select(c => c.Id).ToList())}";
-        string bonuses = string.Concat(shown.Select(c => c.Bonus < 0 ? $"{c.Bonus}" : $"+{c.Bonus}"));
-        return $" ({Palette.Icon("card", "카드 ")}{bonuses})";
-    }
+    // 낸 카드는 장수만 적는다: 카드 x2. 이름을 늘어놓으면 창 폭을 넘어 잘리고, 장마다 더한 값(+3+3)은
+    // 낸 장수로 읽혔다(사용자 요청, 2026-12-12). 더한 값은 앞 능력치에 이미 들어 있다.
+    private string PkCards(Role role) =>
+        role.Cards is { Count: > 0 } cards
+            ? $" {Palette.Icon("card", "카드 ")}x{Math.Min(cards.Count, PkCardSlots)}"
+            : "";
 
     private readonly struct Role
     {
-        public readonly long PlayerId, Atk, Def, Point, Dodge, HeroId, ChainAttacker, ChainDamage;
-        public readonly List<(long Id, long Bonus)>? Cards;
+        public readonly long PlayerId, Atk, Def, Dodge, HeroId, ChainAttacker, ChainDamage;
+        public readonly List<long>? Cards;
 
-        public Role(long playerId, long atk, long def, long point, long dodge,
-                    long heroId, long chainAttacker, long chainDamage, List<(long Id, long Bonus)>? cards)
+        public Role(long playerId, long atk, long def, long dodge,
+                    long heroId, long chainAttacker, long chainDamage, List<long>? cards)
         {
-            PlayerId = playerId; Atk = atk; Def = def; Point = point; Dodge = dodge;
+            PlayerId = playerId; Atk = atk; Def = def; Dodge = dodge;
             HeroId = heroId; ChainAttacker = chainAttacker; ChainDamage = chainDamage; Cards = cards;
         }
 
@@ -107,9 +100,8 @@ internal sealed partial class BattleLogger
                 string? hero = names.Lookup("character", HeroId) ?? names.Lookup("monster", HeroId);
                 sb.Append(hero is null ? $"(hero{HeroId})" : $"({hero})");
             }
-            // isEnd 프레임의 Atk/Def에는 주사위(Point)가 이미 합산돼 있다. "능력치+주사위"로 적는다.
-            long stat = (attacking ? Atk : Def) - Point;
-            string value = Point != 0 ? $"{stat}+{Point}" : $"{stat}";
+            // isEnd 프레임의 Atk/Def는 능력치·카드·주사위를 모두 더한 최종 값이다. 나눠 적지 않는다(사용자 요청, 2026-12-12).
+            string value = $"{(attacking ? Atk : Def)}";
             sb.Append(' ').Append(Palette.Icon(attacking ? "atk" : "def", ""))
               .Append(attacking ? Palette.Attack(value) : Palette.Defense(value));
             if (Dodge != 0) sb.Append(" [회피]");
@@ -120,8 +112,8 @@ internal sealed partial class BattleLogger
 
     private static Role DecodeRole(ProtoReader r, bool withCards)
     {
-        long pid = 0, atk = 0, def = 0, point = 0, dodge = 0, heroId = 0, chain = 0, chainDmg = 0;
-        List<(long Id, long Bonus)>? cards = null;
+        long pid = 0, atk = 0, def = 0, dodge = 0, heroId = 0, chain = 0, chainDmg = 0;
+        List<long>? cards = null;
         while (r.NextField(out int field, out int wire))
         {
             // 필드 23 = repeated cardCombat {1: CardId, 2: CardBonus}. 필드 5(useCards)와 달리 uid가 아니라 설정 id다.
@@ -129,7 +121,7 @@ internal sealed partial class BattleLogger
             {
                 if (!r.TryReadMessage(out var combat)) break;
                 long cardId = ReadNumberField(combat, 1);
-                if (cardId > 0) (cards ??= new()).Add((cardId, ReadNumberField(combat, 2)));
+                if (cardId > 0) (cards ??= new()).Add(cardId);
                 continue;
             }
             if (!IsNumber(wire)) { if (!r.Skip(wire)) break; continue; }
@@ -139,13 +131,12 @@ internal sealed partial class BattleLogger
                 case 1: pid = v; break;
                 case 2: atk = v; break;
                 case 3: def = v; break;
-                case 6: point = v; break;
                 case 7: dodge = v; break;
                 case 13: heroId = v; break;
                 case 15: chain = v; break;
                 case 16: chainDmg = v; break;
             }
         }
-        return new Role(pid, atk, def, point, dodge, heroId, chain, chainDmg, cards);
+        return new Role(pid, atk, def, dodge, heroId, chain, chainDmg, cards);
     }
 }

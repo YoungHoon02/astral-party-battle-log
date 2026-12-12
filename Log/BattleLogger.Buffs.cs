@@ -123,9 +123,7 @@ internal sealed partial class BattleLogger
     {
         if (b.SourceKind == RelicOrigin)
         {
-            string chip = _names.Lookup("relic", b.SourceId) is { } relic
-                ? " " + Palette.Relic($"\"{relic}\"", _names.Lookup("relicgrade", b.SourceId))
-                : "";
+            string chip = RelicText(b.SourceId) is { Length: > 0 } relic ? " " + relic : "";
             // 칩 버프의 갱신은 쌓인 수가 바뀔 때만 적는다. 그 밖의 갱신은 화면에 바뀌는 것이 없다.
             if (kind == BuffEvent.Update)
                 return prev is { } before && before.Progress != b.Progress

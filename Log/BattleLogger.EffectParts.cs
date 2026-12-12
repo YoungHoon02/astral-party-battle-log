@@ -66,10 +66,13 @@ internal sealed partial class BattleLogger
         return (id != 0 ? $"{label} #{id}" : label, s, id);
     }
 
-    private string RelicText(long id) =>
-        _names.Lookup("relic", id) is { } name
-            ? Palette.Relic($"\"{name}\"", _names.Lookup("relicgrade", id))
-            : "";
+    // 창에서는 이름 앞에 게임 칩 아이콘을 붙인다. 파일에는 이름만 남는다.
+    private string RelicText(long id)
+    {
+        if (_names.Lookup("relic", id) is not { } name) return "";
+        string icon = _names.Lookup("relicicon", id) is { } asset ? Palette.TextureIcon(asset, "") : "";
+        return icon + Palette.Relic($"\"{name}\"", _names.Lookup("relicgrade", id));
+    }
 
     private string LandText(long node) =>
         _lands.TypeOf(node) is { } landType && _names.Lookup("land", landType) is { } name
@@ -115,6 +118,9 @@ internal sealed partial class BattleLogger
     // HeroAttrEffect 필드 9 — 손패 변경. 무엇을 읽는지는 Hands가 정한다(남의 손패는 장수만).
     private const int HandField = 9;
 
+    // 이름은 한 장일 때만 적는다. 여러 장을 늘어놓으면 창 폭을 넘어 잘린다(사용자 요청, 2026-12-12).
+    private string HandNames(List<long> cards) => cards.Count == 1 ? " " + CardNames(cards) : "";
+
     private Part? DecodeHand(ProtoReader r, long target)
     {
         if (!_logCards || _hands.Apply(target, r, UpcomingHandLists()) is not { } c) return null;
@@ -124,8 +130,8 @@ internal sealed partial class BattleLogger
         if (c.Gained is { } gained && c.Lost is { } lost && gained.Count + lost.Count > 0)
         {
             var changes = new List<string>();
-            if (gained.Count > 0) changes.Add($"+{gained.Count} {CardNames(gained)}");
-            if (lost.Count > 0) changes.Add($"-{lost.Count} {CardNames(lost)}");
+            if (gained.Count > 0) changes.Add($"+{gained.Count}{HandNames(gained)}");
+            if (lost.Count > 0) changes.Add($"-{lost.Count}{HandNames(lost)}");
             return new Part(c.Pid, $"{card}{string.Join(" · ", changes)} {total}", PartKind.Hand);
         }
         if (c.Before is not { } before) return new Part(c.Pid, $"손패 {c.Count}", PartKind.Hand);

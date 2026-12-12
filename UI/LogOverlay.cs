@@ -100,8 +100,8 @@ internal static class LogOverlay
 
     // 폭 = 폰트 비례항 + 고정 여백. 여백까지 비례시키면 작은 FontSize에서 줄이 잘린다.
     private const float WidthMargin = HeaderLeft + PadX;
-    // 2026-12-11 새 줄 형식 기준 한 판 291줄 중 30글자 폭을 넘는 줄은 3개(1%)다. 28이면 8개로 늘어 30에 둔다.
-    private const float TextWidthPerFontSize = 30f;
+    // 근거와 이력은 docs/ARCHITECTURE.md "인게임 오버레이". 2026-12-12 버프·PK·카드 줄을 줄인 뒤 30 → 26.
+    private const float TextWidthPerFontSize = 26f;
 
     public static int MaxLines = 14;
     public static int FontSize = 15;

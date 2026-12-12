@@ -117,11 +117,10 @@ static class HandTests
         Check("HD3 명단의 내 손패가 기준이라 첫 변화부터 이름", h3.EndsWith("패니 카드 +1 \"질주 버섯\" (손패 3)"), h3);
 
         string h4 = Hand(HandEffect(Me, Card(1, 42), Card(2, 10001), Card(3, 43), Card(4, 10002), Card(5, 777777)));
-        Check("HD4 내 손패는 얻은 카드 이름까지 (이름표에 없으면 #id)",
-              h4.EndsWith("패니 카드 +2 \"방어(중)\", #777777 (손패 5)"), h4);
+        Check("HD4 여러 장을 얻으면 이름 없이 장수만", h4.EndsWith("패니 카드 +2 (손패 5)"), h4);
 
         string h5 = Hand(HandEffect(Me, Card(2, 10001), Card(4, 10002)));
-        Check("HD5 내 손패는 잃은 카드 이름까지", h5.EndsWith("패니 카드 -3 \"폭탄\", \"질주 버섯\", #777777 (손패 2)"), h5);
+        Check("HD5 여러 장을 잃어도 이름 없이 장수만", h5.EndsWith("패니 카드 -3 (손패 2)"), h5);
 
         string h6 = Hand(HandEffect(Me, Card(2, 10001), Card(6, 42)));
         Check("HD6 장수가 같아도 내 손패가 바뀌면 둘 다", h6.EndsWith("패니 카드 +1 \"폭탄\" · -1 \"방어(중)\" (손패 2)"), h6);
@@ -185,7 +184,7 @@ static class HandTests
         off.OnFrame(new FrameHeader(Op.Battle, 0, 0, 0), Battle(Role(Me, 5, 0, 1, false, 10001), Role(Other, 0, 3, 1, false, 10002), end: true));
         string offText = string.Join(" / ", hidden);
         Check("HD14 카드 기록을 끄면 손패 줄도, PK 카드 이름도 없다",
-              offText == "[R1] PK 패니 4+1 vs 루루 2+1", offText);
+              offText == "[R1] PK 패니 5 vs 루루 3", offText);
 
         // 실게임에서는 1040의 내 목록도 대부분 -1로 가려 오고, 실제 목록이 바로 뒤 1109로 온다(2026-12-11 실측).
         Console.WriteLine();
@@ -270,19 +269,19 @@ static class HandTests
             return Lines();
         }
         string p1 = Pk(Role(Me, 8, 0, 3, false, 10001, 42), Role(Other, 0, 6, 2, false, 10002));
-        Check("PC1 끝 프레임의 카드를 붙인다: 한 장은 이름, 여러 장은 장마다 더한 값",
-              p1 == "[R?] PK 패니 5+3 (카드 +2+2) vs 루루 4+2 \"방어(중)\"", p1);
+        Check("PC1 끝 프레임의 카드는 이름 대신 낸 장수로",
+              p1 == "[R?] PK 패니 8 카드 x2 vs 루루 6 카드 x1", p1);
         string p2 = Pk(Role(Me, 8, 0, 3, false, 10001), Role(Other, 0, 6, 2, false, 10002), end: false);
         Check("PC2 진행 중 프레임은 카드가 실려 와도 내보내지 않는다", p2.Length == 0, p2.Length == 0 ? "(출력 없음)" : p2);
         string p3 = Pk(Role(Me, 8, 0, 3, false, 10001), Role(Other, 0, 6, 2, true, 10002));
         Check("PC3 방어자가 회피를 고르면 공격자 카드는 뺀다",
-              p3 == "[R?] PK 패니 5+3 vs 루루 4+2 [회피] \"방어(중)\"", p3);
+              p3 == "[R?] PK 패니 8 vs 루루 6 [회피] 카드 x1", p3);
         string p4 = Pk(Role(Me, 8, 0, 3, false, 777777, -5), Role(Other, 0, 6, 2, false, -3));
-        Check("PC4 이름표에 없는 카드는 #id, 0 이하 id는 버린다",
-              p4 == "[R?] PK 패니 5+3 #777777 vs 루루 4+2", p4);
+        Check("PC4 0 이하 id는 버린다",
+              p4 == "[R?] PK 패니 8 카드 x1 vs 루루 6", p4);
         string p5 = Pk(Role(Me, 8, 0, 3, false, 1, 2, 3, 4, 5, 6, 7, 8), Role(Other, 0, 6, 2, false));
         Check("PC5 결과 창 칸 수(7)를 넘는 카드는 게임처럼 적지 않는다",
-              p5 == "[R?] PK 패니 5+3 (카드 +2+2+2+2+2+2+2) vs 루루 4+2", p5);
+              p5 == "[R?] PK 패니 8 카드 x7 vs 루루 6", p5);
 
         Console.WriteLine();
         Console.WriteLine("=== 감사 grep (CONTRIBUTING) ===");
