@@ -71,6 +71,7 @@ static class FormatTests
         string namesPath = Path.Combine(dir, "names-format.tsv");
         File.WriteAllText(namesPath, "character\t1001\t패니\ncharacter\t1002\t루루\n"
             + $"buff\t{Copy}\t카피 닌자\nbuff\t{Countdown}\t마지막 카운트다운\n"
+            + "bufficon\t9900\tUT_Relic_Other\nbufficon\t9901\tUT_Relic_Other\n"
             + $"bufficon\t{Copy}\tUT_Buff_Copy\nbufficon\t{Countdown}\tUT_Buff_Countdown\nrelicicon\t{Chip}\tUT_Relic_Chip\n"
             + $"relic\t{Chip}\t숫돌\nskill\t{Steal}\t훔치기\nskill\t{Taunt}\t얕보지 마!\n"
             + $"event\t{Swap}\t장점 교환\n"
@@ -149,6 +150,18 @@ static class FormatTests
         string f7 = Attr(Frame.Fix64(1, Me), Cause(7, 81), Hp(Me, 8, 9));
         Check("FM8 버프 원인은 버프 고유 번호로 이름을 찾는다", f7 == "[R?] 패니 HP 9/10 +1 (버프 \"카피 닌자\")", f7);
         Check("FM8b 원인 자리의 버프도 아이콘", raw.Count == 1 && raw[0].Contains("(" + copyIcon + ")"),
+              raw.Count == 1 ? raw[0] : $"{raw.Count}줄");
+
+        string f8c = Attr(Frame.Fix64(1, Me), Cause(7, 83), Hp(Me, 8, 9));
+        Check("FM8c 이름 없는 칩 버프가 원인이면 버프 설정의 아이콘이 아니라 그 칩의 아이콘",
+              f8c == "[R?] 패니 HP 9/10 +1 (버프 [숫돌])" && raw.Count == 1
+              && raw[0].Contains("(" + Palette.TextureIcon("UT_Relic_Chip", "버프 [숫돌]") + ")"),
+              raw.Count == 1 ? raw[0] : $"{raw.Count}줄");
+
+        Attr(Frame.Fix64(1, Me), BuffOp(Me, Buff(84, 9901, 0, 0, 1, Steal), 1));
+        string f8d = Attr(Frame.Fix64(1, Me), Cause(7, 84), Hp(Me, 8, 9));
+        Check("FM8d 이름 없는 스킬 버프는 아이콘 없이 글자로",
+              f8d == "[R?] 패니 HP 9/10 +1 (버프 [훔치기])" && raw.Count == 1 && !raw[0].Contains("UT_Relic_Other"),
               raw.Count == 1 ? raw[0] : $"{raw.Count}줄");
 
         string f8 = Attr(Frame.Fix64(1, Me), Cause(9, 0), Hp(Me, 8, 10));

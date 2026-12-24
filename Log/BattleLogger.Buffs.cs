@@ -163,8 +163,15 @@ internal sealed partial class BattleLogger
     // 창에서는 게임 버프 아이콘 하나가 `버프 "이름"`을 대신한다. 파일에는 글자가 그대로 남는다.
     private string BuffLabel(BuffInfo b) => WithBuffIcon(b, BuffWord + DescribeBuff(b));
 
-    private string WithBuffIcon(BuffInfo b, string text) =>
-        _names.Lookup("bufficon", b.Id) is { } icon ? Palette.TextureIcon(icon, text) : text;
+    // 이름 없는 버프는 게임이 화면에 띄우지 않아, 설정의 아이콘 칸에 엉뚱한 칩 그림이 남아 있기도 하다
+    // (docs/ARCHITECTURE.md "버프 아이콘"). 칩 버프는 그 칩의 아이콘으로, 나머지는 글자로 둔다.
+    private string WithBuffIcon(BuffInfo b, string text)
+    {
+        string? icon = _names.Lookup("bufficon", b.Id);
+        if (icon is not null && _names.Lookup("buff", b.Id) is null)
+            icon = b.SourceKind == RelicOrigin ? _names.Lookup("relicicon", b.SourceId) : null;
+        return icon is null ? text : Palette.TextureIcon(icon, text);
+    }
 
     // 게임 버프 아이콘의 두 숫자다(UIButton_Buff): 쌓인 수 Progress와 남은 턴 KeepRound. 0이면 게임도 숨긴다.
     // 직전 값을 알면 바뀐 것을 화살표로 적는다.
