@@ -32,6 +32,7 @@
     <Compile Include="$(SrcDir)\Net\FrameReassembler.cs" />
     <Compile Include="$(SrcDir)\Net\QueueTracker.cs" />
     <Compile Include="$(SrcDir)\Updater\ReleaseIndex.cs" />
+    <Compile Include="$(SrcDir)\Updater\Product.cs" />
     <Compile Include="$(SrcDir)\UI\OverlaySchedule.cs" />
     <Compile Include="$(SrcDir)\UI\OverlaySchedule.Gate.cs" />
     <Compile Include="$(SrcDir)\UI\OverlaySchedule.Turns.cs" />
